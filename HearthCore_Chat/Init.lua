@@ -56,18 +56,12 @@ function mod:BuildSettings(panel, ui)
         end
     )
 
-    ui.CreateCheckbox(
-        panel,
-        "Clickable URLs",
-        "Makes http/https/www links clickable to open a copy popup.",
-        function()
-            return mod.db.clickableUrls
-        end,
-        function(val)
-            mod.db.clickableUrls = val
-            RefreshAll()
-        end
-    )
+    ui.CreateCheckbox(panel, "Clickable URLs", "Makes http/https/www links clickable to open a copy popup.", function()
+        return mod.db.clickableUrls
+    end, function(val)
+        mod.db.clickableUrls = val
+        RefreshAll()
+    end)
 
     ui.CreateCheckbox(
         panel,
@@ -134,18 +128,12 @@ function mod:BuildSettings(panel, ui)
         end
     )
 
-    ui.CreateCheckbox(
-        panel,
-        "Class-Colored Player Names",
-        "Enables class colors in standard chat channels.",
-        function()
-            return mod.db.classColors
-        end,
-        function(val)
-            mod.db.classColors = val
-            RefreshAll()
-        end
-    )
+    ui.CreateCheckbox(panel, "Class-Colored Player Names", "Enables class colors in standard chat channels.", function()
+        return mod.db.classColors
+    end, function(val)
+        mod.db.classColors = val
+        RefreshAll()
+    end)
 
     ui.CreateCheckbox(
         panel,
