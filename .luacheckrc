@@ -1,0 +1,68 @@
+std = "lua51"
+max_line_length = 120
+unused_args = false
+
+exclude_files = {
+    "Libs/",
+    ".cache/",
+    ".release/",
+    "dist/",
+}
+
+globals = {
+    "HearthCore",
+    "HearthCoreDB",
+    "HearthCore_OnAddonCompartmentClick",
+    "SLASH_HEARTHCORE1",
+    "SLASH_HEARTHCORE2",
+    "SLASH_HEARTHCORE3",
+}
+
+read_globals = {
+    "BackdropTemplateMixin",
+    "C_AddOns",
+    "C_Timer",
+    "ChatFrame_AddMessageEventFilter",
+    "ChatFrame_OnHyperlinkShow",
+    "ChatFrame_RemoveMessageEventFilter",
+    "ChatTypeInfo",
+    "COMBATLOG",
+    "CreateFrame",
+    "DEFAULT_CHAT_FRAME",
+    "GameTooltip",
+    "GetAddOnMetadata",
+    "GetCursorPosition",
+    "GetMouseFoci",
+    "GetMouseFocus",
+    "GetScreenHeight",
+    "GetScreenWidth",
+    "GetTime",
+    "hooksecurefunc",
+    "InCombatLockdown",
+    "InterfaceOptionsFrame_OpenToCategory",
+    "InterfaceOptions_AddCategory",
+    "IsAltKeyDown",
+    "IsControlKeyDown",
+    "IsShiftKeyDown",
+    "LibStub",
+    "Minimap",
+    "Mixin",
+    "NUM_CHAT_WINDOWS",
+    "PlaySound",
+    "SetChatColorNameByClass",
+    "SetItemRef",
+    "Settings",
+    "SlashCmdList",
+    "SOUNDKIT",
+    "ToggleDropDownMenu",
+    "UIParent",
+    "UISpecialFrames",
+    "UnitName",
+    "format",
+    "strlower",
+    "strsplit",
+    "strtrim",
+    "tinsert",
+    "tremove",
+    "wipe",
+}

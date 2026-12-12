@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: |cffE87A30HearthCore|r - Chat
+## Notes: Lightweight chat utilities: copy chat, clickable URLs, scroll tweaks, short channels, keyword alerts, and more.
+## Author: Benyaak
+## Version: @project-version@
+## Dependencies: HearthCore
+## X-Part-Of: HearthCore
+
+Copy.lua
+Links.lua
+Features.lua
+Init.lua

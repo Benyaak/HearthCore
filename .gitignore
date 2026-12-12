@@ -1,0 +1,11 @@
+.DS_Store
+dist/
+.cache/
+.release/
+*.zip
+
+# External libraries fetched by BigWigsMods/packager or scripts/build-local.sh
+Libs/LibStub/
+Libs/CallbackHandler-1.0/
+Libs/LibDataBroker-1.1/
+Libs/LibDBIcon-1.0/

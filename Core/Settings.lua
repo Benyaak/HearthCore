@@ -1,0 +1,386 @@
+local rootCategory = nil
+local moduleCategories = {}
+local corePanelBuilt = false
+local moduleListAnchor = nil
+local moduleListCheckboxes = {}
+local widgetCounter = 0
+
+local function NextWidgetName(prefix)
+    widgetCounter = widgetCounter + 1
+    return prefix .. tostring(widgetCounter)
+end
+
+local function CreateScrollablePanel(name)
+    local outer = CreateFrame("Frame")
+    outer.name = name
+
+    local scrollName = NextWidgetName("HearthCoreScroll_")
+    local scrollFrame = CreateFrame("ScrollFrame", scrollName, outer, "UIPanelScrollFrameTemplate")
+    scrollFrame:SetPoint("TOPLEFT", outer, "TOPLEFT", 4, -8)
+    scrollFrame:SetPoint("BOTTOMRIGHT", outer, "BOTTOMRIGHT", -26, 8)
+
+    local content = CreateFrame("Frame", nil, scrollFrame)
+    content:SetSize(560, 600)
+    scrollFrame:SetScrollChild(content)
+
+    outer.content = content
+    outer.yOffset = -12
+    return outer
+end
+
+local UI = {}
+
+function UI.CreateHeader(panel, text)
+    local content = panel.content
+    local fs = content:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+    fs:SetPoint("TOPLEFT", content, "TOPLEFT", 16, panel.yOffset)
+    fs:SetText(text)
+    panel.yOffset = panel.yOffset - 26
+    return fs
+end
+
+function UI.CreateDescription(panel, text)
+    local content = panel.content
+    local fs = content:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    fs:SetPoint("TOPLEFT", content, "TOPLEFT", 16, panel.yOffset)
+    fs:SetWidth(520)
+    fs:SetJustifyH("LEFT")
+    fs:SetWordWrap(true)
+    fs:SetText(text)
+    local height = math.max(18, fs:GetStringHeight() + 8)
+    panel.yOffset = panel.yOffset - height
+    return fs
+end
+
+function UI.CreateSpacer(panel, pixels)
+    panel.yOffset = panel.yOffset - (pixels or 10)
+end
+
+function UI.CreateCheckbox(panel, label, tooltip, getFn, setFn)
+    local content = panel.content
+    local cb = CreateFrame("CheckButton", NextWidgetName("HearthCoreCB_"), content, "UICheckButtonTemplate")
+    cb:SetPoint("TOPLEFT", content, "TOPLEFT", 14, panel.yOffset)
+
+    local textRegion = cb.Text or _G[cb:GetName() .. "Text"]
+    if textRegion then
+        textRegion:SetText(label)
+        textRegion:SetFontObject("GameFontHighlight")
+    end
+
+    cb:SetChecked(getFn() and true or false)
+    cb:SetScript("OnClick", function(self)
+        local checked = self:GetChecked() and true or false
+        setFn(checked)
+    end)
+
+    if tooltip and tooltip ~= "" then
+        cb:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(label, 1, 1, 1)
+            GameTooltip:AddLine(tooltip, nil, nil, nil, true)
+            GameTooltip:Show()
+        end)
+        cb:SetScript("OnLeave", function()
+            GameTooltip:Hide()
+        end)
+    end
+
+    cb.RefreshValue = function(self)
+        self:SetChecked(getFn() and true or false)
+    end
+
+    panel.yOffset = panel.yOffset - 28
+    return cb
+end
+
+function UI.CreateSlider(panel, label, minVal, maxVal, step, getFn, setFn)
+    local content = panel.content
+    local container = CreateFrame("Frame", nil, content)
+    container:SetPoint("TOPLEFT", content, "TOPLEFT", 18, panel.yOffset)
+    container:SetSize(320, 44)
+
+    local title = container:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    title:SetPoint("TOPLEFT", container, "TOPLEFT", 0, 0)
+
+    local slider = CreateFrame("Slider", NextWidgetName("HearthCoreSlider_"), container, "BackdropTemplate")
+    slider:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
+    slider:SetSize(240, 14)
+    slider:SetOrientation("HORIZONTAL")
+    slider:SetMinMaxValues(minVal, maxVal)
+    slider:SetValueStep(step or 1)
+    slider:SetObeyStepOnDrag(true)
+    if slider.SetBackdrop then
+        slider:SetBackdrop({
+            bgFile = "Interface\\Buttons\\UI-SliderBar-Background",
+            edgeFile = "Interface\\Buttons\\UI-SliderBar-Border",
+            tile = true,
+            tileSize = 8,
+            edgeSize = 8,
+            insets = { left = 3, right = 3, top = 6, bottom = 6 },
+        })
+    end
+
+    local thumb = slider:CreateTexture(nil, "ARTWORK")
+    thumb:SetTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
+    thumb:SetSize(24, 24)
+    slider:SetThumbTexture(thumb)
+
+    local function UpdateTitle(val)
+        title:SetText(string.format("%s: |cffE87A30%d|r", label, math.floor(val + 0.5)))
+    end
+
+    local initial = getFn() or minVal
+    slider:SetValue(initial)
+    UpdateTitle(initial)
+
+    slider:SetScript("OnValueChanged", function(_, value)
+        local rounded = math.floor((value / (step or 1)) + 0.5) * (step or 1)
+        UpdateTitle(rounded)
+        setFn(rounded)
+    end)
+
+    panel.yOffset = panel.yOffset - 50
+    return slider
+end
+
+function UI.CreateEditBox(panel, label, tooltip, getFn, setFn)
+    local content = panel.content
+    local title = content:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    title:SetPoint("TOPLEFT", content, "TOPLEFT", 18, panel.yOffset)
+    title:SetText(label)
+    panel.yOffset = panel.yOffset - 18
+
+    local eb = CreateFrame("EditBox", NextWidgetName("HearthCoreEB_"), content, "InputBoxTemplate")
+    eb:SetPoint("TOPLEFT", content, "TOPLEFT", 22, panel.yOffset)
+    eb:SetSize(380, 24)
+    eb:SetAutoFocus(false)
+    eb:SetText(getFn() or "")
+    eb:SetCursorPosition(0)
+
+    local hint = content:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+    hint:SetPoint("LEFT", eb, "RIGHT", 8, 0)
+    hint:SetText("Press Enter to apply")
+
+    local function Commit(self)
+        self:ClearFocus()
+        setFn(self:GetText() or "")
+    end
+
+    eb:SetScript("OnEnterPressed", Commit)
+    eb:SetScript("OnEditFocusLost", function(self)
+        setFn(self:GetText() or "")
+    end)
+    eb:SetScript("OnEscapePressed", function(self)
+        self:SetText(getFn() or "")
+        self:ClearFocus()
+    end)
+
+    if tooltip and tooltip ~= "" then
+        eb:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(label, 1, 1, 1)
+            GameTooltip:AddLine(tooltip, nil, nil, nil, true)
+            GameTooltip:Show()
+        end)
+        eb:SetScript("OnLeave", function()
+            GameTooltip:Hide()
+        end)
+    end
+
+    eb.RefreshValue = function(self)
+        self:SetText(getFn() or "")
+    end
+
+    panel.yOffset = panel.yOffset - 32
+    return eb
+end
+
+function UI.CreateButton(panel, label, width, onClickFn)
+    local content = panel.content
+    local btn = CreateFrame("Button", NextWidgetName("HearthCoreBtn_"), content, "UIPanelButtonTemplate")
+    btn:SetPoint("TOPLEFT", content, "TOPLEFT", 18, panel.yOffset)
+    btn:SetSize(width or 150, 24)
+    btn:SetText(label)
+    btn:SetScript("OnClick", onClickFn)
+    panel.yOffset = panel.yOffset - 32
+    return btn
+end
+
+local function RegisterCategory(panel, displayName, isRoot)
+    if Settings and Settings.RegisterCanvasLayoutCategory then
+        if isRoot then
+            local cat = Settings.RegisterCanvasLayoutCategory(panel, displayName)
+            cat.ID = displayName
+            Settings.RegisterAddOnCategory(cat)
+            return cat
+        elseif rootCategory and Settings.RegisterCanvasLayoutSubcategory then
+            local sub = Settings.RegisterCanvasLayoutSubcategory(rootCategory, panel, displayName)
+            sub.ID = displayName
+            return sub
+        end
+    end
+    if InterfaceOptions_AddCategory then
+        if not isRoot then
+            panel.parent = "HearthCore"
+        end
+        InterfaceOptions_AddCategory(panel)
+        return panel
+    end
+    return panel
+end
+
+function HearthCore:RefreshModuleList()
+    if not corePanelBuilt or not moduleListAnchor then
+        return
+    end
+    for _, cb in ipairs(moduleListCheckboxes) do
+        cb:Hide()
+        cb:SetParent(nil)
+    end
+    wipe(moduleListCheckboxes)
+
+    local y = moduleListAnchor.startY
+    local list = self:GetModules()
+    if #list == 0 then
+        moduleListAnchor.emptyLabel:Show()
+        return
+    end
+    moduleListAnchor.emptyLabel:Hide()
+
+    for _, mod in ipairs(list) do
+        local cbName = NextWidgetName("HearthCoreModCB_")
+        local cb = CreateFrame("CheckButton", cbName, moduleListAnchor.parent, "UICheckButtonTemplate")
+        cb:SetPoint("TOPLEFT", moduleListAnchor.parent, "TOPLEFT", 14, y)
+        local textRegion = cb.Text or _G[cb:GetName() .. "Text"]
+        if textRegion then
+            textRegion:SetText(mod.displayName .. "  |cff888888(" .. mod.name .. ")|r")
+            textRegion:SetFontObject("GameFontHighlight")
+        end
+        cb:SetChecked(self:IsModuleEnabled(mod.name))
+        cb:SetScript("OnClick", function(btn)
+            if btn:GetChecked() then
+                HearthCore:EnableModule(mod.name)
+            else
+                HearthCore:DisableModule(mod.name)
+            end
+        end)
+        tinsert(moduleListCheckboxes, cb)
+        y = y - 28
+    end
+end
+
+function HearthCore:BuildCoreSettings()
+    if corePanelBuilt then
+        return
+    end
+    corePanelBuilt = true
+
+    local panel = CreateScrollablePanel("HearthCore")
+    UI.CreateHeader(panel, "|cffE87A30HearthCore|r  |cff888888v" .. tostring(self.version) .. "|r")
+    UI.CreateDescription(
+        panel,
+        "Modular Quality-of-Life suite for World of Warcraft: Forever. Use /hc or /hearth to open these options."
+    )
+    UI.CreateSpacer(panel, 6)
+
+    UI.CreateCheckbox(
+        panel,
+        "Enable Debug Logging",
+        "Prints diagnostic messages from HearthCore and its modules to chat.",
+        function()
+            return HearthCoreDB and HearthCoreDB.core and HearthCoreDB.core.debug
+        end,
+        function(val)
+            if HearthCoreDB and HearthCoreDB.core then
+                HearthCoreDB.core.debug = val
+            end
+            HearthCore.debugMode = val
+        end
+    )
+
+    UI.CreateSpacer(panel, 10)
+    UI.CreateHeader(panel, "Loaded Modules")
+    UI.CreateDescription(panel, "Toggle individual HearthCore modules on or off immediately.")
+
+    local emptyLabel = panel.content:CreateFontString(nil, "ARTWORK", "GameFontDisable")
+    emptyLabel:SetPoint("TOPLEFT", panel.content, "TOPLEFT", 18, panel.yOffset)
+    emptyLabel:SetText("No HearthCore modules are currently loaded.")
+
+    moduleListAnchor = {
+        parent = panel.content,
+        startY = panel.yOffset,
+        emptyLabel = emptyLabel,
+    }
+
+    rootCategory = RegisterCategory(panel, "HearthCore", true)
+    self:RefreshModuleList()
+end
+
+function HearthCore:RegisterModuleSettings(moduleName, displayName, builderFn)
+    if not corePanelBuilt then
+        self:BuildCoreSettings()
+    end
+    if moduleCategories[moduleName] then
+        return
+    end
+    local panel = CreateScrollablePanel(displayName or moduleName)
+    self:SafeCall(builderFn, panel, UI)
+    moduleCategories[moduleName] = RegisterCategory(panel, displayName or moduleName, false)
+end
+
+function HearthCore:OpenSettings(moduleName)
+    local target = moduleName and moduleCategories[moduleName] or rootCategory
+    if Settings and Settings.OpenToCategory and target then
+        local id = type(target) == "table" and target.GetID and target:GetID() or target
+        Settings.OpenToCategory(id)
+        return
+    end
+    if InterfaceOptionsFrame_OpenToCategory and target then
+        InterfaceOptionsFrame_OpenToCategory(target)
+        InterfaceOptionsFrame_OpenToCategory(target)
+    end
+end
+
+function HearthCore_OnAddonCompartmentClick()
+    HearthCore:OpenSettings()
+end
+
+SLASH_HEARTHCORE1 = "/hc"
+SLASH_HEARTHCORE2 = "/hearth"
+SLASH_HEARTHCORE3 = "/hearthcore"
+SlashCmdList["HEARTHCORE"] = function(msg)
+    local cmd, arg = strsplit(" ", strtrim(msg or ""), 2)
+    cmd = strlower(cmd or "")
+
+    if cmd == "" then
+        HearthCore:OpenSettings()
+    elseif cmd == "status" then
+        HearthCore:Print("Version:", HearthCore.version)
+        for _, mod in ipairs(HearthCore:GetModules()) do
+            local state = mod.enabled and "|cff33ff33enabled|r" or "|cffff4444disabled|r"
+            HearthCore:Print(" - " .. mod.displayName .. " (" .. mod.name .. "):", state)
+        end
+    elseif cmd == "debug" then
+        local nextState = not HearthCore.debugMode
+        if HearthCoreDB and HearthCoreDB.core then
+            HearthCoreDB.core.debug = nextState
+        end
+        HearthCore.debugMode = nextState
+        HearthCore:Print("Debug mode:", nextState and "ON" or "OFF")
+    elseif cmd == "reset" and arg and arg ~= "" then
+        local targetName = strtrim(arg)
+        local mod = HearthCore:GetModule(targetName)
+        if not mod then
+            HearthCore:Print("Unknown module:", targetName)
+            return
+        end
+        mod.db = HearthCore:ResetModuleDB(mod.name)
+        if mod.enabled then
+            HearthCore:DisableModule(mod.name)
+            HearthCore:EnableModule(mod.name)
+        end
+        HearthCore:Print("Reset settings for module:", mod.displayName)
+    else
+        HearthCore:Print("Commands: /hc | /hc status | /hc debug | /hc reset <module>")
+    end
+end

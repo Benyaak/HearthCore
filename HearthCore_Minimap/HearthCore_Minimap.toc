@@ -1,0 +1,11 @@
+## Interface: 16001
+## Title: |cffE87A30HearthCore|r - Minimap
+## Notes: Collects minimap addon icons into a single clean HearthCore toggle drawer.
+## Author: Benyaak
+## Version: @project-version@
+## Dependencies: HearthCore
+## X-Part-Of: HearthCore
+
+Collector.lua
+Drawer.lua
+Init.lua

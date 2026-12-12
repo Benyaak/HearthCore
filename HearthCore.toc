@@ -1,0 +1,18 @@
+## Interface: 16001
+## Title: |cffE87A30HearthCore|r
+## Notes: Modular Quality-of-Life addon suite for World of Warcraft: Forever.
+## Author: Benyaak
+## Version: @project-version@
+## SavedVariables: HearthCoreDB
+## IconTexture: Interface\Icons\INV_Misc_Rune_01
+## AddonCompartmentFunc: HearthCore_OnAddonCompartmentClick
+## X-Curse-Project-ID: 1870555
+## X-License: MIT
+
+Libs\embeds.xml
+
+Core\Init.lua
+Core\Events.lua
+Core\Database.lua
+Core\Modules.lua
+Core\Settings.lua

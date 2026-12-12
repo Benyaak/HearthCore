@@ -1,0 +1,23 @@
+package-as: HearthCore
+
+externals:
+  Libs/LibStub: https://repos.wowace.com/wow/libstub/tags/1.0
+  Libs/CallbackHandler-1.0: https://repos.wowace.com/wow/callbackhandler/trunk/CallbackHandler-1.0
+  Libs/LibDataBroker-1.1: https://github.com/tekkub/libdatabroker-1-1
+  Libs/LibDBIcon-1.0: https://repos.wowace.com/wow/libdbicon-1-0/trunk/LibDBIcon-1.0
+
+move-folders:
+  HearthCore/HearthCore_Minimap: HearthCore_Minimap
+  HearthCore/HearthCore_Chat: HearthCore_Chat
+
+ignore:
+  - .github
+  - .luacheckrc
+  - .gitignore
+  - stylua.toml
+  - scripts
+  - dist
+  - .cache
+  - README.md
+
+enable-nolib-creation: no
