@@ -34,7 +34,7 @@ local function FormatUrlToken(prefix, url)
     else
         trailing = ""
     end
-    return string.format("%s|cff4da6ff|Hhearthurl:%s|h[%s]|h|r%s", prefix, url, url, trailing)
+    return string.format("%s|cff4da6ff|Haddon:HearthCoreURL:%s|h[%s]|h|r%s", prefix, url, url, trailing)
 end
 
 local function UrlMessageFilter(_, _, msg, ...)
@@ -42,7 +42,7 @@ local function UrlMessageFilter(_, _, msg, ...)
     if not mod or not mod.enabled or not mod.db or not mod.db.clickableUrls then
         return false
     end
-    if type(msg) ~= "string" then
+    if not HearthCore:IsAccessibleString(msg) then
         return false
     end
     if not string.find(msg, "http", 1, true) and not string.find(msg, "www.", 1, true) then
@@ -76,24 +76,32 @@ local function UrlMessageFilter(_, _, msg, ...)
     return false, masked, ...
 end
 
+local function HandleHyperlink(link)
+    local mod = ns.module
+    if not mod or not mod.enabled or not mod.db or not mod.db.clickableUrls then
+        return
+    end
+    if not HearthCore:IsAccessibleString(link) then
+        return
+    end
+    local linkType, addonTag, payload = strsplit(":", link, 3)
+    if linkType == "addon" and addonTag == "HearthCoreURL" and payload and payload ~= "" and ns.Copy then
+        ns.Copy:ShowPopup("Copy URL", payload)
+    end
+end
+
 local function EnsureItemRefHook()
     if itemRefHooked then
         return
     end
     itemRefHooked = true
-    if SetItemRef then
+    if EventRegistry and EventRegistry.RegisterCallback then
+        EventRegistry:RegisterCallback("SetItemRef", function(_, link)
+            HandleHyperlink(link)
+        end)
+    elseif SetItemRef then
         hooksecurefunc("SetItemRef", function(link)
-            local mod = ns.module
-            if not mod or not mod.enabled or not mod.db or not mod.db.clickableUrls then
-                return
-            end
-            if type(link) ~= "string" then
-                return
-            end
-            local linkType, payload = strsplit(":", link, 2)
-            if linkType == "hearthurl" and payload and payload ~= "" and ns.Copy then
-                ns.Copy:ShowPopup("Copy URL", payload)
-            end
+            HandleHyperlink(link)
         end)
     end
 end
@@ -103,12 +111,12 @@ function Links:Apply(enabled)
     if enabled and not filterActive then
         filterActive = true
         for _, event in ipairs(CHAT_EVENTS) do
-            ChatFrame_AddMessageEventFilter(event, UrlMessageFilter)
+            HearthCore:AddMessageEventFilter(event, UrlMessageFilter)
         end
     elseif not enabled and filterActive then
         filterActive = false
         for _, event in ipairs(CHAT_EVENTS) do
-            ChatFrame_RemoveMessageEventFilter(event, UrlMessageFilter)
+            HearthCore:RemoveMessageEventFilter(event, UrlMessageFilter)
         end
     end
 end

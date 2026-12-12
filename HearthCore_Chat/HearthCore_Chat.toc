@@ -2,7 +2,7 @@
 ## Title: |cffE87A30HearthCore|r - Chat
 ## Notes: Lightweight chat utilities: copy chat, clickable URLs, scroll tweaks, short channels, keyword alerts, and more.
 ## Author: Benyaak
-## Version: @project-version@
+## Version: 0.1.0
 ## Dependencies: HearthCore
 ## X-Part-Of: HearthCore
 

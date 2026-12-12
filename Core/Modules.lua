@@ -52,6 +52,27 @@ function HearthCore:GetModule(name)
     return modules[name]
 end
 
+function HearthCore:FindModule(query)
+    if type(query) ~= "string" then
+        return nil
+    end
+    local trimmed = strtrim(query)
+    if trimmed == "" then
+        return nil
+    end
+    if modules[trimmed] then
+        return modules[trimmed]
+    end
+    local target = strlower(trimmed)
+    for _, name in ipairs(moduleOrder) do
+        local mod = modules[name]
+        if strlower(mod.name) == target or strlower(mod.displayName) == target then
+            return mod
+        end
+    end
+    return nil
+end
+
 function HearthCore:GetModules()
     local list = {}
     for _, name in ipairs(moduleOrder) do

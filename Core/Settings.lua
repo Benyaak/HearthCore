@@ -13,9 +13,16 @@ end
 local function CreateScrollablePanel(name)
     local outer = CreateFrame("Frame")
     outer.name = name
+    outer:Hide()
 
     local scrollName = NextWidgetName("HearthCoreScroll_")
-    local scrollFrame = CreateFrame("ScrollFrame", scrollName, outer, "UIPanelScrollFrameTemplate")
+    local ok, scrollFrame = pcall(CreateFrame, "ScrollFrame", scrollName, outer, "UIPanelScrollFrameTemplate")
+    if not ok or not scrollFrame then
+        ok, scrollFrame = pcall(CreateFrame, "ScrollFrame", scrollName, outer, "ScrollFrameTemplate")
+    end
+    if not ok or not scrollFrame then
+        scrollFrame = CreateFrame("ScrollFrame", scrollName, outer)
+    end
     scrollFrame:SetPoint("TOPLEFT", outer, "TOPLEFT", 4, -8)
     scrollFrame:SetPoint("BOTTOMRIGHT", outer, "BOTTOMRIGHT", -26, 8)
 
@@ -23,9 +30,22 @@ local function CreateScrollablePanel(name)
     content:SetSize(560, 600)
     scrollFrame:SetScrollChild(content)
 
+    outer.scrollFrame = scrollFrame
     outer.content = content
     outer.yOffset = -12
+    outer.refreshers = {}
+    outer:SetScript("OnShow", function(self)
+        for _, fn in ipairs(self.refreshers) do
+            fn()
+        end
+    end)
     return outer
+end
+
+local function UpdateContentHeight(panel)
+    if panel and panel.content then
+        panel.content:SetHeight(math.max(400, math.abs(panel.yOffset) + 24))
+    end
 end
 
 local UI = {}
@@ -88,6 +108,11 @@ function UI.CreateCheckbox(panel, label, tooltip, getFn, setFn)
     cb.RefreshValue = function(self)
         self:SetChecked(getFn() and true or false)
     end
+    if panel.refreshers then
+        tinsert(panel.refreshers, function()
+            cb:RefreshValue()
+        end)
+    end
 
     panel.yOffset = panel.yOffset - 28
     return cb
@@ -102,7 +127,8 @@ function UI.CreateSlider(panel, label, minVal, maxVal, step, getFn, setFn)
     local title = container:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
     title:SetPoint("TOPLEFT", container, "TOPLEFT", 0, 0)
 
-    local slider = CreateFrame("Slider", NextWidgetName("HearthCoreSlider_"), container, "BackdropTemplate")
+    local template = BackdropTemplateMixin and "BackdropTemplate" or nil
+    local slider = CreateFrame("Slider", NextWidgetName("HearthCoreSlider_"), container, template)
     slider:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
     slider:SetSize(240, 14)
     slider:SetOrientation("HORIZONTAL")
@@ -129,15 +155,32 @@ function UI.CreateSlider(panel, label, minVal, maxVal, step, getFn, setFn)
         title:SetText(string.format("%s: |cffE87A30%d|r", label, math.floor(val + 0.5)))
     end
 
+    local suppressCallback = false
     local initial = getFn() or minVal
     slider:SetValue(initial)
     UpdateTitle(initial)
 
     slider:SetScript("OnValueChanged", function(_, value)
+        if suppressCallback then
+            return
+        end
         local rounded = math.floor((value / (step or 1)) + 0.5) * (step or 1)
         UpdateTitle(rounded)
         setFn(rounded)
     end)
+
+    slider.RefreshValue = function(self)
+        suppressCallback = true
+        local val = getFn() or minVal
+        self:SetValue(val)
+        UpdateTitle(val)
+        suppressCallback = false
+    end
+    if panel.refreshers then
+        tinsert(panel.refreshers, function()
+            slider:RefreshValue()
+        end)
+    end
 
     panel.yOffset = panel.yOffset - 50
     return slider
@@ -190,6 +233,11 @@ function UI.CreateEditBox(panel, label, tooltip, getFn, setFn)
     eb.RefreshValue = function(self)
         self:SetText(getFn() or "")
     end
+    if panel.refreshers then
+        tinsert(panel.refreshers, function()
+            eb:RefreshValue()
+        end)
+    end
 
     panel.yOffset = panel.yOffset - 32
     return eb
@@ -210,12 +258,10 @@ local function RegisterCategory(panel, displayName, isRoot)
     if Settings and Settings.RegisterCanvasLayoutCategory then
         if isRoot then
             local cat = Settings.RegisterCanvasLayoutCategory(panel, displayName)
-            cat.ID = displayName
             Settings.RegisterAddOnCategory(cat)
             return cat
         elseif rootCategory and Settings.RegisterCanvasLayoutSubcategory then
             local sub = Settings.RegisterCanvasLayoutSubcategory(rootCategory, panel, displayName)
-            sub.ID = displayName
             return sub
         end
     end
@@ -311,7 +357,11 @@ function HearthCore:BuildCoreSettings()
         startY = panel.yOffset,
         emptyLabel = emptyLabel,
     }
+    tinsert(panel.refreshers, function()
+        self:RefreshModuleList()
+    end)
 
+    UpdateContentHeight(panel)
     rootCategory = RegisterCategory(panel, "HearthCore", true)
     self:RefreshModuleList()
 end
@@ -325,14 +375,34 @@ function HearthCore:RegisterModuleSettings(moduleName, displayName, builderFn)
     end
     local panel = CreateScrollablePanel(displayName or moduleName)
     self:SafeCall(builderFn, panel, UI)
+    UpdateContentHeight(panel)
     moduleCategories[moduleName] = RegisterCategory(panel, displayName or moduleName, false)
 end
 
+local function ResolveCategoryID(target)
+    if type(target) == "table" then
+        if target.GetID then
+            return target:GetID()
+        end
+        return target.ID
+    end
+    return target
+end
+
 function HearthCore:OpenSettings(moduleName)
-    local target = moduleName and moduleCategories[moduleName] or rootCategory
+    if InCombatLockdown() then
+        self:Print("Cannot open settings during combat.")
+        return
+    end
+    if not corePanelBuilt then
+        self:BuildCoreSettings()
+    end
+    local target = (moduleName and moduleCategories[moduleName]) or rootCategory
     if Settings and Settings.OpenToCategory and target then
-        local id = type(target) == "table" and target.GetID and target:GetID() or target
-        Settings.OpenToCategory(id)
+        local ok = pcall(Settings.OpenToCategory, ResolveCategoryID(target))
+        if not ok and target ~= rootCategory and rootCategory then
+            pcall(Settings.OpenToCategory, ResolveCategoryID(rootCategory))
+        end
         return
     end
     if InterfaceOptionsFrame_OpenToCategory and target then
@@ -356,7 +426,12 @@ SlashCmdList["HEARTHCORE"] = function(msg)
         HearthCore:OpenSettings()
     elseif cmd == "status" then
         HearthCore:Print("Version:", HearthCore.version)
-        for _, mod in ipairs(HearthCore:GetModules()) do
+        local mods = HearthCore:GetModules()
+        if #mods == 0 then
+            HearthCore:Print("No modules loaded.")
+            return
+        end
+        for _, mod in ipairs(mods) do
             local state = mod.enabled and "|cff33ff33enabled|r" or "|cffff4444disabled|r"
             HearthCore:Print(" - " .. mod.displayName .. " (" .. mod.name .. "):", state)
         end
@@ -367,11 +442,24 @@ SlashCmdList["HEARTHCORE"] = function(msg)
         end
         HearthCore.debugMode = nextState
         HearthCore:Print("Debug mode:", nextState and "ON" or "OFF")
-    elseif cmd == "reset" and arg and arg ~= "" then
-        local targetName = strtrim(arg)
-        local mod = HearthCore:GetModule(targetName)
+    elseif (cmd == "enable" or cmd == "disable") and arg and arg ~= "" then
+        local mod = HearthCore:FindModule(arg)
         if not mod then
-            HearthCore:Print("Unknown module:", targetName)
+            HearthCore:Print("Unknown module:", strtrim(arg))
+            return
+        end
+        if cmd == "enable" then
+            HearthCore:EnableModule(mod.name)
+            HearthCore:Print("Enabled module:", mod.displayName)
+        else
+            HearthCore:DisableModule(mod.name)
+            HearthCore:Print("Disabled module:", mod.displayName)
+        end
+        HearthCore:RefreshModuleList()
+    elseif cmd == "reset" and arg and arg ~= "" then
+        local mod = HearthCore:FindModule(arg)
+        if not mod then
+            HearthCore:Print("Unknown module:", strtrim(arg))
             return
         end
         mod.db = HearthCore:ResetModuleDB(mod.name)
@@ -381,6 +469,8 @@ SlashCmdList["HEARTHCORE"] = function(msg)
         end
         HearthCore:Print("Reset settings for module:", mod.displayName)
     else
-        HearthCore:Print("Commands: /hc | /hc status | /hc debug | /hc reset <module>")
+        HearthCore:Print(
+            "Commands: /hc | /hc status | /hc debug | /hc enable <module> | /hc disable <module> | /hc reset <module>"
+        )
     end
 end

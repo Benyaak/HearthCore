@@ -1,13 +1,16 @@
 local ADDON_NAME = ...
 
 local function GetAddonVersion()
+    local version
     if C_AddOns and C_AddOns.GetAddOnMetadata then
-        return C_AddOns.GetAddOnMetadata(ADDON_NAME, "Version") or "dev"
+        version = C_AddOns.GetAddOnMetadata(ADDON_NAME, "Version")
+    elseif GetAddOnMetadata then
+        version = GetAddOnMetadata(ADDON_NAME, "Version")
     end
-    if GetAddOnMetadata then
-        return GetAddOnMetadata(ADDON_NAME, "Version") or "dev"
+    if not version or version == "" or string.sub(version, 1, 1) == "@" then
+        return "0.1.0-dev"
     end
-    return "dev"
+    return version
 end
 
 HearthCore = {
@@ -97,4 +100,36 @@ function HearthCore:SplitList(str)
         end
     end
     return items
+end
+
+function HearthCore:IsAccessibleValue(value)
+    if canaccessvalue and not canaccessvalue(value) then
+        return false
+    end
+    if issecretvalue and issecretvalue(value) then
+        return false
+    end
+    return true
+end
+
+function HearthCore:IsAccessibleString(value)
+    return self:IsAccessibleValue(value) and type(value) == "string"
+end
+
+function HearthCore:AddMessageEventFilter(event, filter)
+    if ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter then
+        return ChatFrameUtil.AddMessageEventFilter(event, filter)
+    end
+    if ChatFrame_AddMessageEventFilter then
+        return ChatFrame_AddMessageEventFilter(event, filter)
+    end
+end
+
+function HearthCore:RemoveMessageEventFilter(event, filter)
+    if ChatFrameUtil and ChatFrameUtil.RemoveMessageEventFilter then
+        return ChatFrameUtil.RemoveMessageEventFilter(event, filter)
+    end
+    if ChatFrame_RemoveMessageEventFilter then
+        return ChatFrame_RemoveMessageEventFilter(event, filter)
+    end
 end

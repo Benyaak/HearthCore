@@ -7,7 +7,7 @@ local copyFrame = nil
 local copyButtons = {}
 
 function Copy:StripFormatting(text)
-    if type(text) ~= "string" then
+    if not HearthCore:IsAccessibleString(text) then
         return ""
     end
     local clean = text
@@ -64,7 +64,13 @@ local function EnsureCopyFrame()
     local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
     closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -2, -2)
 
-    local scroll = CreateFrame("ScrollFrame", "HearthCoreChatCopyScroll", f, "UIPanelScrollFrameTemplate")
+    local ok, scroll = pcall(CreateFrame, "ScrollFrame", "HearthCoreChatCopyScroll", f, "UIPanelScrollFrameTemplate")
+    if not ok or not scroll then
+        ok, scroll = pcall(CreateFrame, "ScrollFrame", "HearthCoreChatCopyScroll", f, "ScrollFrameTemplate")
+    end
+    if not ok or not scroll then
+        scroll = CreateFrame("ScrollFrame", "HearthCoreChatCopyScroll", f)
+    end
     scroll:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -32)
     scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -32, 12)
 
@@ -73,6 +79,7 @@ local function EnsureCopyFrame()
     eb:SetMaxLetters(0)
     eb:SetFontObject("ChatFontNormal")
     eb:SetWidth(490)
+    eb:SetHeight(300)
     eb:SetAutoFocus(false)
     eb:SetScript("OnEscapePressed", function()
         f:Hide()
@@ -109,7 +116,7 @@ local function CopyChatFrameLines(chatFrame)
     local startIdx = math.max(1, count - 200)
     for i = startIdx, count do
         local msg = chatFrame:GetMessageInfo(i)
-        if type(msg) == "string" and msg ~= "" then
+        if HearthCore:IsAccessibleString(msg) and msg ~= "" then
             tinsert(lines, Copy:StripFormatting(msg))
         end
     end

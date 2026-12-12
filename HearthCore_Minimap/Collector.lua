@@ -91,16 +91,23 @@ local function IsCollectibleMinimapChild(child, excludedTokens)
         return false
     end
     local name = child:GetName()
-    if ShouldIgnoreName(name, excludedTokens) then
+    if not HearthCore:IsAccessibleString(name) or ShouldIgnoreName(name, excludedTokens) then
         return false
     end
     if not child:IsObjectType("Button") then
         return false
     end
-    if not child:IsShown() and not collected[child] then
+    local shown = child:IsShown()
+    if not HearthCore:IsAccessibleValue(shown) then
+        return false
+    end
+    if not shown and not collected[child] then
         return false
     end
     local w, h = child:GetSize()
+    if not HearthCore:IsAccessibleValue(w) or not HearthCore:IsAccessibleValue(h) then
+        return false
+    end
     if not w or not h or w < 14 or h < 14 or w > 64 or h > 64 then
         return false
     end
@@ -266,8 +273,15 @@ function Collector:Scan()
         for _, ldbName in ipairs(ldbIcon:GetButtonList()) do
             if ldbName ~= "HearthCore" then
                 local btn = ldbIcon:GetMinimapButton(ldbName)
-                if btn and not ShouldIgnoreName(btn:GetName(), excludedTokens) then
-                    if btn:IsShown() or collected[btn] then
+                local btnName = btn and btn.GetName and btn:GetName()
+                local btnShown = btn and btn.IsShown and btn:IsShown()
+                if
+                    btn
+                    and HearthCore:IsAccessibleString(btnName)
+                    and HearthCore:IsAccessibleValue(btnShown)
+                    and not ShouldIgnoreName(btnName, excludedTokens)
+                then
+                    if btnShown or collected[btn] then
                         CollectButton(btn, ldbName)
                     end
                 end

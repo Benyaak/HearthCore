@@ -14,6 +14,7 @@ local DEFAULTS = {
 
 local ICON_TEXTURE = "Interface\\Icons\\INV_Misc_Rune_01"
 local ldbRegistered = false
+local warnedMissingLibs = false
 
 local mod = {}
 ns.module = mod
@@ -27,12 +28,16 @@ function ns.GetAnchorButton()
 end
 
 local function EnsureMinimapButton()
-    if ldbRegistered or not LibStub then
+    if ldbRegistered then
         return
     end
-    local ldb = LibStub("LibDataBroker-1.1", true)
-    local ldbIcon = LibStub("LibDBIcon-1.0", true)
+    local ldb = LibStub and LibStub("LibDataBroker-1.1", true)
+    local ldbIcon = LibStub and LibStub("LibDBIcon-1.0", true)
     if not ldb or not ldbIcon then
+        if not warnedMissingLibs then
+            warnedMissingLibs = true
+            HearthCore:Print("Minimap Collector requires LibDataBroker-1.1 and LibDBIcon-1.0.")
+        end
         return
     end
 

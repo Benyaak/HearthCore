@@ -7,6 +7,7 @@ local wheelHooked = {}
 local scrollBottomButtons = {}
 local originalAddMessage = {}
 local editBoxHooked = {}
+local savedEditBoxPoints = {}
 local historyRestored = false
 local keywordFilterActive = false
 local cachedKeywords = {}
@@ -63,7 +64,7 @@ local function UpdateScrollBottomButton(chatFrame)
         return
     end
     local mod = ns.module
-    if mod and mod.enabled and mod.db and mod.db.improvedScroll and not chatFrame:AtBottom() then
+    if mod and mod.enabled and mod.db and mod.db.improvedScroll and chatFrame.AtBottom and not chatFrame:AtBottom() then
         btn:Show()
     else
         btn:Hide()
@@ -111,7 +112,7 @@ local function EnsureAddMessageWrapper(chatFrame)
     originalAddMessage[chatFrame] = orig
     chatFrame.AddMessage = function(self, text, r, g, b, id, ...)
         local mod = ns.module
-        if mod and mod.enabled and mod.db and mod.db.shortChannels and type(text) == "string" then
+        if mod and mod.enabled and mod.db and mod.db.shortChannels and HearthCore:IsAccessibleString(text) then
             text = ShortenChannelNames(text)
         end
         orig(self, text, r, g, b, id, ...)
@@ -174,6 +175,30 @@ local function RecordHistoryLine(text)
     end
 end
 
+local function SaveEditBoxPoints(eb)
+    if savedEditBoxPoints[eb] then
+        return
+    end
+    local points = {}
+    local numPoints = eb:GetNumPoints()
+    for i = 1, numPoints do
+        local point, relativeTo, relativePoint, xOfs, yOfs = eb:GetPoint(i)
+        tinsert(points, { point, relativeTo, relativePoint, xOfs, yOfs })
+    end
+    savedEditBoxPoints[eb] = points
+end
+
+local function RestoreEditBoxPoints(eb)
+    local points = savedEditBoxPoints[eb]
+    if not points then
+        return
+    end
+    eb:ClearAllPoints()
+    for _, p in ipairs(points) do
+        eb:SetPoint(p[1], p[2], p[3], p[4], p[5])
+    end
+end
+
 local function ApplyEditBoxTweaks(chatFrame, db, enabled)
     local eb = chatFrame.editBox or _G[chatFrame:GetName() .. "EditBox"]
     if not eb then
@@ -184,13 +209,13 @@ local function ApplyEditBoxTweaks(chatFrame, db, enabled)
         eb:SetAltArrowKeyMode(not (enabled and db.arrowKeysWithoutAlt))
     end
 
-    eb:ClearAllPoints()
     if enabled and db.editBoxOnTop then
+        SaveEditBoxPoints(eb)
+        eb:ClearAllPoints()
         eb:SetPoint("BOTTOMLEFT", chatFrame, "TOPLEFT", -5, 2)
         eb:SetPoint("BOTTOMRIGHT", chatFrame, "TOPRIGHT", 5, 2)
     else
-        eb:SetPoint("TOPLEFT", chatFrame, "BOTTOMLEFT", -5, -2)
-        eb:SetPoint("TOPRIGHT", chatFrame, "BOTTOMRIGHT", 5, -2)
+        RestoreEditBoxPoints(eb)
     end
 
     if not editBoxHooked[eb] then
@@ -232,11 +257,11 @@ local function KeywordMessageFilter(_, _, msg, sender, ...)
     if not mod or not mod.enabled or not mod.db or #cachedKeywords == 0 then
         return false
     end
-    if type(msg) ~= "string" then
+    if not HearthCore:IsAccessibleString(msg) then
         return false
     end
     local playerName = UnitName("player")
-    if sender and playerName then
+    if HearthCore:IsAccessibleString(sender) and HearthCore:IsAccessibleString(playerName) then
         local shortSender = strsplit("-", sender, 2)
         if shortSender == playerName then
             return false
@@ -291,23 +316,24 @@ local function SetKeywordFilterActive(active)
     if active and not keywordFilterActive then
         keywordFilterActive = true
         for _, event in ipairs(KEYWORD_EVENTS) do
-            ChatFrame_AddMessageEventFilter(event, KeywordMessageFilter)
+            HearthCore:AddMessageEventFilter(event, KeywordMessageFilter)
         end
     elseif not active and keywordFilterActive then
         keywordFilterActive = false
         for _, event in ipairs(KEYWORD_EVENTS) do
-            ChatFrame_RemoveMessageEventFilter(event, KeywordMessageFilter)
+            HearthCore:RemoveMessageEventFilter(event, KeywordMessageFilter)
         end
     end
 end
 
 local function ApplyClassColors(enabled)
-    if not SetChatColorNameByClass or not ChatTypeInfo then
+    local setter = SetChatColorNameByClass or ToggleChatColorNamesByClassGroup
+    if not setter or not ChatTypeInfo then
         return
     end
     for _, chatType in ipairs(CLASS_COLOR_CHAT_TYPES) do
         if ChatTypeInfo[chatType] then
-            SetChatColorNameByClass(chatType, enabled and true or false)
+            pcall(setter, chatType, enabled and true or false)
         end
     end
 end
