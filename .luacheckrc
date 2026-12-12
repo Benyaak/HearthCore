@@ -16,6 +16,7 @@ globals = {
     "SLASH_HEARTHCORE1",
     "SLASH_HEARTHCORE2",
     "SLASH_HEARTHCORE3",
+    "SlashCmdList",
 }
 
 read_globals = {
@@ -52,7 +53,6 @@ read_globals = {
     "SetChatColorNameByClass",
     "SetItemRef",
     "Settings",
-    "SlashCmdList",
     "SOUNDKIT",
     "ToggleDropDownMenu",
     "UIParent",
