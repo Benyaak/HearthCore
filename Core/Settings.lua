@@ -468,9 +468,16 @@ SlashCmdList["HEARTHCORE"] = function(msg)
             HearthCore:EnableModule(mod.name)
         end
         HearthCore:Print("Reset settings for module:", mod.displayName)
+    elseif cmd == "icons" then
+        local mod = HearthCore:GetModule("Minimap")
+        if mod and mod.PrintDiagnostics then
+            mod:PrintDiagnostics()
+        else
+            HearthCore:Print("Minimap module is not loaded.")
+        end
     else
-        HearthCore:Print(
-            "Commands: /hc | /hc status | /hc debug | /hc enable <module> | /hc disable <module> | /hc reset <module>"
-        )
+        local help = "Commands: /hc | /hc status | /hc debug | /hc icons"
+        help = help .. " | /hc enable <module> | /hc disable <module> | /hc reset <module>"
+        HearthCore:Print(help)
     end
 end

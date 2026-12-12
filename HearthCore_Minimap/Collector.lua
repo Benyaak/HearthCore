@@ -47,6 +47,14 @@ local IGNORE_PATTERNS = {
     "^ExpansionLandingPage",
     "^GarrisonLandingPage",
     "^HearthCore",
+    "^ZGVMarker",
+    "^QuestieFrame",
+    "^HandyNotesPin",
+    "^GatherMatePin",
+    "^HereBeDragons",
+    "^TomTom",
+    "^RSMinimap",
+    "^FarmHud",
 }
 
 local function ShouldIgnoreName(name, excludedTokens)
@@ -83,6 +91,16 @@ local function BuildExcludedTokens(db)
     return tokens
 end
 
+local function HasInteractiveHandler(button)
+    if not button.GetScript then
+        return true
+    end
+    if button:GetScript("OnClick") or button:GetScript("OnMouseUp") or button:GetScript("OnMouseDown") then
+        return true
+    end
+    return false
+end
+
 local function IsCollectibleMinimapChild(child, excludedTokens)
     if not child or type(child) ~= "table" or not child.GetName then
         return false
@@ -95,6 +113,15 @@ local function IsCollectibleMinimapChild(child, excludedTokens)
         return false
     end
     if not child:IsObjectType("Button") then
+        return false
+    end
+    if child.IsEnabled and not child:IsEnabled() then
+        return false
+    end
+    if child.IsMouseEnabled and not child:IsMouseEnabled() then
+        return false
+    end
+    if not string.match(name, "^LibDBIcon10_") and not HasInteractiveHandler(child) then
         return false
     end
     local shown = child:IsShown()
@@ -130,10 +157,15 @@ local function SaveButtonState(button, ldbName)
         points = points,
         strata = button:GetFrameStrata(),
         level = button:GetFrameLevel(),
+        fixedStrata = button.HasFixedFrameStrata and button:HasFixedFrameStrata() or false,
+        fixedLevel = button.HasFixedFrameLevel and button:HasFixedFrameLevel() or false,
         scale = button:GetScale(),
+        alpha = button.GetAlpha and button:GetAlpha() or 1,
         width = w,
         height = h,
         movable = button:IsMovable(),
+        showOnMouseover = button.showOnMouseover and true or false,
+        hasDragScript = button.GetScript and (button:GetScript("OnDragStart") ~= nil) or false,
         ldbName = ldbName,
     }
 end
@@ -183,16 +215,34 @@ local function RestoreButton(button)
     if state.level then
         button:SetFrameLevel(state.level)
     end
+    if button.SetFixedFrameStrata then
+        button:SetFixedFrameStrata(state.fixedStrata and true or false)
+    end
+    if button.SetFixedFrameLevel then
+        button:SetFixedFrameLevel(state.fixedLevel and true or false)
+    end
     button:SetScale(state.scale or 1)
     if state.width and state.height and state.width > 0 and state.height > 0 then
         button:SetSize(state.width, state.height)
     end
     button:SetMovable(state.movable and true or false)
+    if state.hasDragScript and button.RegisterForDrag then
+        button:RegisterForDrag("LeftButton")
+    end
+    if state.showOnMouseover then
+        button.showOnMouseover = true
+    end
+    if button.SetAlpha then
+        button:SetAlpha(state.alpha or 1)
+    end
 
     if state.ldbName and LibStub then
         local ldbIcon = LibStub("LibDBIcon-1.0", true)
         if ldbIcon and ldbIcon.Refresh then
             pcall(ldbIcon.Refresh, ldbIcon, state.ldbName)
+        end
+        if state.showOnMouseover and ldbIcon and ldbIcon.ShowOnEnter then
+            pcall(ldbIcon.ShowOnEnter, ldbIcon, state.ldbName, true)
         end
     end
     savedStates[button] = nil
@@ -212,13 +262,30 @@ local function RemoveCollected(button)
     RestoreButton(button)
 end
 
+local function SuppressButtonHoverFade(button)
+    if button.showOnMouseover then
+        button.showOnMouseover = false
+    end
+    if button.fadeOut and button.fadeOut.Stop then
+        button.fadeOut:Stop()
+    end
+    if button.SetAlpha then
+        button:SetAlpha(1)
+    end
+end
+
 local function CollectButton(button, ldbName)
     if collected[button] then
+        SuppressButtonHoverFade(button)
         return
     end
     SaveButtonState(button, ldbName)
     HookCollectedButton(button)
     button:SetMovable(false)
+    if button.RegisterForDrag then
+        button:RegisterForDrag()
+    end
+    SuppressButtonHoverFade(button)
     collected[button] = true
     tinsert(collectedOrder, button)
 end
@@ -255,12 +322,14 @@ function Collector:Scan()
 
     local excludedTokens = BuildExcludedTokens(mod.db)
 
-    -- Re-evaluate already collected buttons against updated exclusion list
+    -- Re-evaluate already collected buttons against updated exclusion list and hover fade
     local toRemove = {}
     for _, btn in ipairs(collectedOrder) do
         local name = btn:GetName()
         if ShouldIgnoreName(name, excludedTokens) then
             tinsert(toRemove, btn)
+        else
+            SuppressButtonHoverFade(btn)
         end
     end
     for _, btn in ipairs(toRemove) do
@@ -275,15 +344,13 @@ function Collector:Scan()
                 local btn = ldbIcon:GetMinimapButton(ldbName)
                 local btnName = btn and btn.GetName and btn:GetName()
                 local btnShown = btn and btn.IsShown and btn:IsShown()
-                if
-                    btn
-                    and HearthCore:IsAccessibleString(btnName)
-                    and HearthCore:IsAccessibleValue(btnShown)
-                    and not ShouldIgnoreName(btnName, excludedTokens)
-                then
-                    if btnShown or collected[btn] then
-                        CollectButton(btn, ldbName)
-                    end
+                local btnEnabled = not btn or not btn.IsEnabled or btn:IsEnabled()
+                local btnMouse = not btn or not btn.IsMouseEnabled or btn:IsMouseEnabled()
+                local hasName = btn and HearthCore:IsAccessibleString(btnName)
+                local validBtn = hasName and HearthCore:IsAccessibleValue(btnShown)
+                local canCollect = collected[btn] or (btnShown and btnEnabled and btnMouse)
+                if validBtn and canCollect and not ShouldIgnoreName(btnName, excludedTokens) then
+                    CollectButton(btn, ldbName)
                 end
             end
         end
@@ -347,5 +414,28 @@ function Collector:FlushPending()
         else
             self:RestoreAll()
         end
+    end
+end
+
+function Collector:PrintDiagnostics()
+    local count = #collectedOrder
+    HearthCore:Print(string.format("Minimap drawer icons (%d):", count))
+    if count == 0 then
+        return
+    end
+    for i, btn in ipairs(collectedOrder) do
+        local name = (btn.GetName and btn:GetName()) or "<unnamed>"
+        local strata = (btn.GetFrameStrata and btn:GetFrameStrata()) or "?"
+        local level = (btn.GetFrameLevel and btn:GetFrameLevel()) or -1
+        local fixedS = (btn.HasFixedFrameStrata and btn:HasFixedFrameStrata()) and "Y" or "N"
+        local fixedL = (btn.HasFixedFrameLevel and btn:HasFixedFrameLevel()) and "Y" or "N"
+        local alpha = (btn.GetAlpha and btn:GetAlpha()) or 1
+        local enabled = (not btn.IsEnabled or btn:IsEnabled()) and "Y" or "N"
+        local mouse = (not btn.IsMouseEnabled or btn:IsMouseEnabled()) and "Y" or "N"
+        local onClick = (btn.GetScript and btn:GetScript("OnClick")) and "Y" or "N"
+        local onUp = (btn.GetScript and btn:GetScript("OnMouseUp")) and "Y" or "N"
+        local loc = string.format("%s:%d fixed=%s/%s a=%.2f", strata, level, fixedS, fixedL, alpha)
+        local state = string.format("en=%s mouse=%s click=%s/%s", enabled, mouse, onClick, onUp)
+        HearthCore:Print(string.format(" %d. %s | %s %s", i, name, loc, state))
     end
 end

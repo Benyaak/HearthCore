@@ -179,4 +179,10 @@ function mod:BuildSettings(panel, ui)
     end)
 end
 
+function mod:PrintDiagnostics()
+    if ns.Collector and ns.Collector.PrintDiagnostics then
+        ns.Collector:PrintDiagnostics()
+    end
+end
+
 HearthCore:RegisterModule("Minimap", "Minimap Collector", DEFAULTS, mod)

@@ -11,6 +11,9 @@ local function IsMouseOverFrame(frame)
     if not frame or not frame:IsShown() then
         return false
     end
+    if frame.IsMouseOver then
+        return frame:IsMouseOver()
+    end
     local left, right, top, bottom = frame:GetLeft(), frame:GetRight(), frame:GetTop(), frame:GetBottom()
     if not left or not right or not top or not bottom then
         return false
@@ -158,6 +161,12 @@ function Drawer:Layout()
         local x = padX + col * (iconSize + spacing)
         local y = -(padTop + row * (iconSize + spacing))
 
+        if btn.SetFixedFrameStrata then
+            btn:SetFixedFrameStrata(false)
+        end
+        if btn.SetFixedFrameLevel then
+            btn:SetFixedFrameLevel(false)
+        end
         btn:SetParent(f)
         btn:ClearAllPoints()
         btn:SetPoint("TOPLEFT", f, "TOPLEFT", x, y)
@@ -165,6 +174,15 @@ function Drawer:Layout()
         btn:SetFrameLevel(baseLevel)
         btn:SetScale(1)
         btn:SetSize(iconSize, iconSize)
+        if btn.showOnMouseover then
+            btn.showOnMouseover = false
+        end
+        if btn.fadeOut and btn.fadeOut.Stop then
+            btn.fadeOut:Stop()
+        end
+        if btn.SetAlpha then
+            btn:SetAlpha(1)
+        end
         btn:Show()
     end
 end
@@ -176,9 +194,9 @@ function Drawer:Show()
     end
     ns.Collector:Scan()
     local f = EnsureDrawerFrame()
-    self:Layout()
     AnchorDrawer(f)
     f:Show()
+    self:Layout()
 end
 
 function Drawer:Hide()

@@ -8,7 +8,7 @@ local function GetAddonVersion()
         version = GetAddOnMetadata(ADDON_NAME, "Version")
     end
     if not version or version == "" or string.sub(version, 1, 1) == "@" then
-        return "0.1.0-dev"
+        return "0.1.1-dev"
     end
     return version
 end

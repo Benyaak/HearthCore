@@ -2,7 +2,7 @@
 ## Title: |cffE87A30HearthCore|r
 ## Notes: Modular Quality-of-Life addon suite for World of Warcraft: Forever.
 ## Author: Benyaak
-## Version: 0.1.0
+## Version: 0.1.1
 ## SavedVariables: HearthCoreDB
 ## IconTexture: Interface\Icons\INV_Misc_Rune_01
 ## AddonCompartmentFunc: HearthCore_OnAddonCompartmentClick
