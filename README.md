@@ -31,6 +31,7 @@ All modules live in one package and can be toggled individually in-game from the
 - Native Blizzard-styled window (`PortraitFrameTemplate`, native spec tabs, `InsetFrameTemplate` panes, native tooltips with Shift-Compare, Shift-Click chat linking, and Ctrl-Click Dressing Room preview)
 - Automatically detects your character's race, faction, class, level, and active specialization/role (e.g., **Holy**, **Protection**, **Retribution** for Paladin)
 - Dynamically scores and ranks the best items for every equipment slot at any target level (`1-60`) with source filters (Dungeons, Raids, Quests, Crafted, Reputation, PvP, Vendors, World/BoE) and Phase 1/2 toggle
+- Editable per-spec **Stat Weights** drawer preloaded with class/spec defaults, live BiS recalculation on edit, per-spec SavedVariables persistence, Pawn / `key=value` import & export, and one-click reset to defaults
 - Shows exactly where each item is obtained and compares candidates against your currently equipped gear and bags
 - Load-on-Demand data addon (`HearthCore_BiS_Data`) keeps memory usage at zero until the BiS window is opened
 - Automated offline data pipeline (`python3 scripts/generate_bis_data.py --refresh`) pulls live MIT-licensed WoW: Forever item and source data from `wowsims/forever` and `wago.tools` DB2 metadata
@@ -50,6 +51,7 @@ All modules live in one package and can be toggled individually in-game from the
 
 - `/hc` or `/hearth` — Open HearthCore settings
 - `/bis` or `/hc bis [level]` — Open the Best in Slot window (optionally previewing a specific level)
+- `/bis weights` — Open the Best in Slot window with the Stat Weights editor drawer open
 - `/hc status` — Print loaded modules and their status
 - `/hc debug` — Toggle debug logging
 - `/hc reset <module>` — Reset a module's settings (e.g. `/hc reset Minimap`)

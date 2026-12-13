@@ -16,6 +16,8 @@ local state = {
     level = nil,
     selectedSlotKey = "HEAD",
     results = nil,
+    isCustomWeights = false,
+    modifiedWeightCount = 0,
 }
 
 local QUALITY_RGB = {
@@ -196,6 +198,14 @@ local function CreateBaseWindow()
         if mod and mod.db then
             local point, _, relPoint, x, y = self:GetPoint()
             mod.db.windowPos = { point = point, relPoint = relPoint, x = x, y = y }
+        end
+        if ns.WeightsUI and ns.WeightsUI:IsShown() then
+            ns.WeightsUI:UpdateAnchor(self)
+        end
+    end)
+    f:SetScript("OnHide", function()
+        if ns.WeightsUI then
+            ns.WeightsUI:OnMainFrameHide()
         end
     end)
 
@@ -458,8 +468,10 @@ local function CreateCandidateRow(parent, index)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetHyperlink("item:" .. tostring(entry.item.id))
         GameTooltip:AddLine(" ")
+        local headerTitle = state.isCustomWeights and "|cffE87A30HearthCore BiS (Custom)|r"
+            or "|cffE87A30HearthCore BiS|r"
         GameTooltip:AddDoubleLine(
-            "|cffE87A30HearthCore BiS|r",
+            headerTitle,
             string.format("Score: %.1f (%.0f%% of Best)", entry.score, entry.pctOfBest),
             1,
             0.82,
@@ -515,28 +527,34 @@ local function EnsureMainFrame()
     local f = CreateBaseWindow()
     SetFrameTitle(f, "HearthCore - Best in Slot")
 
-    -- Top character & role subtitle bar
-    local charInfo = f:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-    charInfo:SetPoint("TOPLEFT", f, "TOPLEFT", 68, -32)
-    charInfo:SetJustifyH("LEFT")
-    f.charInfoText = charInfo
+    -- Level & Stat Weight controls anchored right-to-left on top header area
+    local maxLvlBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    maxLvlBtn:SetSize(32, 22)
+    maxLvlBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -14, -30)
+    maxLvlBtn:SetText("60")
+    maxLvlBtn:SetScript("OnClick", function()
+        UI:SetLevel(60)
+    end)
 
-    -- Level controls on top-right of header area
-    local levelLabel = f:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-    levelLabel:SetPoint("TOPRIGHT", f, "TOPRIGHT", -242, -34)
-    levelLabel:SetText("Level:")
+    local myLvlBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    myLvlBtn:SetSize(52, 22)
+    myLvlBtn:SetPoint("RIGHT", maxLvlBtn, "LEFT", -3, 0)
+    myLvlBtn:SetText("My Lvl")
+    myLvlBtn:SetScript("OnClick", function()
+        UI:SetLevel(UnitLevel("player") or 60)
+    end)
 
-    local minusBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    minusBtn:SetSize(22, 22)
-    minusBtn:SetPoint("LEFT", levelLabel, "RIGHT", 6, 0)
-    minusBtn:SetText("-")
-    minusBtn:SetScript("OnClick", function()
-        UI:SetLevel((state.level or 60) - 1)
+    local plusBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    plusBtn:SetSize(20, 22)
+    plusBtn:SetPoint("RIGHT", myLvlBtn, "LEFT", -5, 0)
+    plusBtn:SetText("+")
+    plusBtn:SetScript("OnClick", function()
+        UI:SetLevel((state.level or 60) + 1)
     end)
 
     local levelBox = CreateFrame("EditBox", FRAME_NAME .. "LevelBox", f, "InputBoxTemplate")
-    levelBox:SetSize(32, 22)
-    levelBox:SetPoint("LEFT", minusBtn, "RIGHT", 8, 0)
+    levelBox:SetSize(30, 22)
+    levelBox:SetPoint("RIGHT", plusBtn, "LEFT", -4, 0)
     levelBox:SetAutoFocus(false)
     levelBox:SetNumeric(true)
     levelBox:SetMaxLetters(2)
@@ -556,29 +574,55 @@ local function EnsureMainFrame()
     end)
     f.levelBox = levelBox
 
-    local plusBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    plusBtn:SetSize(22, 22)
-    plusBtn:SetPoint("LEFT", levelBox, "RIGHT", 4, 0)
-    plusBtn:SetText("+")
-    plusBtn:SetScript("OnClick", function()
-        UI:SetLevel((state.level or 60) + 1)
+    local minusBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    minusBtn:SetSize(20, 22)
+    minusBtn:SetPoint("RIGHT", levelBox, "LEFT", -8, 0)
+    minusBtn:SetText("-")
+    minusBtn:SetScript("OnClick", function()
+        UI:SetLevel((state.level or 60) - 1)
     end)
 
-    local myLvlBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    myLvlBtn:SetSize(56, 22)
-    myLvlBtn:SetPoint("LEFT", plusBtn, "RIGHT", 6, 0)
-    myLvlBtn:SetText("My Lvl")
-    myLvlBtn:SetScript("OnClick", function()
-        UI:SetLevel(UnitLevel("player") or 60)
-    end)
+    local levelLabel = f:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+    levelLabel:SetPoint("RIGHT", minusBtn, "LEFT", -5, 0)
+    levelLabel:SetText("Lvl:")
 
-    local maxLvlBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    maxLvlBtn:SetSize(34, 22)
-    maxLvlBtn:SetPoint("LEFT", myLvlBtn, "RIGHT", 4, 0)
-    maxLvlBtn:SetText("60")
-    maxLvlBtn:SetScript("OnClick", function()
-        UI:SetLevel(60)
+    local weightsBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    weightsBtn:SetSize(104, 22)
+    weightsBtn:SetPoint("RIGHT", levelLabel, "LEFT", -10, 0)
+    weightsBtn:SetText("Stat Weights")
+    weightsBtn:SetScript("OnClick", function()
+        if ns.WeightsUI then
+            ns.WeightsUI:Toggle(f)
+        end
     end)
+    weightsBtn:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText("Stat Weights", 1, 1, 1)
+        GameTooltip:AddLine("Edit stat weight scales for the active specialization.", 0.9, 0.9, 0.9, true)
+        if state.isCustomWeights then
+            GameTooltip:AddLine(
+                string.format("Custom scale active (%d edited).", state.modifiedWeightCount or 0),
+                0.91,
+                0.48,
+                0.19
+            )
+        else
+            GameTooltip:AddLine("Currently using spec default weights.", 0.7, 0.7, 0.7)
+        end
+        GameTooltip:Show()
+    end)
+    weightsBtn:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+    f.weightsBtn = weightsBtn
+
+    -- Top character & role subtitle bar
+    local charInfo = f:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    charInfo:SetPoint("TOPLEFT", f, "TOPLEFT", 68, -32)
+    charInfo:SetPoint("RIGHT", weightsBtn, "LEFT", -8, 0)
+    charInfo:SetJustifyH("LEFT")
+    charInfo:SetWordWrap(false)
+    f.charInfoText = charInfo
 
     -- Source filter strip (native UICheckButtonTemplate checkboxes)
     local filterBar = CreateFrame("Frame", nil, f)
@@ -975,8 +1019,17 @@ function UI:Recalculate()
     UpdateTabSelection(mainFrame)
     self:SyncFilterControls()
 
-    local sourceFilters = mod and mod.db and mod.db.sourceFilters or nil
-    local maxPhase = (mod and mod.db and mod.db.includePhase2) and 2 or 1
+    local db = mod and mod.db or nil
+    local sourceFilters = db and db.sourceFilters or nil
+    local maxPhase = (db and db.includePhase2) and 2 or 1
+    local weightProfile = ns.Weights and ns.Weights:GetEffectiveProfile(ctx.classToken, spec.key, db) or nil
+
+    state.isCustomWeights = weightProfile and weightProfile.isCustom or false
+    state.modifiedWeightCount = weightProfile and weightProfile.modifiedCount or 0
+
+    if mainFrame.weightsBtn then
+        mainFrame.weightsBtn:SetText(state.isCustomWeights and "|cffffd100Stat Weights*|r" or "Stat Weights")
+    end
 
     state.results = ns.Engine:CalculateAll({
         classToken = ctx.classToken,
@@ -987,17 +1040,29 @@ function UI:Recalculate()
         maxPhase = maxPhase,
         sourceFilters = sourceFilters,
         limit = MAX_VISIBLE_CANDIDATES,
+        weightProfile = weightProfile,
+        db = db,
     })
 
     if HearthCoreBiSData and HearthCoreBiSData.meta then
         local m = HearthCoreBiSData.meta
-        mainFrame.footerLeft:SetText(
-            string.format("Forever %s  |  %d items", tostring(m.wowfBuild or "1.60"), tonumber(m.itemCount) or 0)
+        local footerText = string.format(
+            "Forever %s  |  %d items",
+            tostring(m.wowfBuild or "1.60"),
+            tonumber(m.itemCount) or 0
         )
+        if state.isCustomWeights then
+            footerText = footerText .. "  |  |cffE87A30Custom Weights|r"
+        end
+        mainFrame.footerLeft:SetText(footerText)
     end
 
     self:RenderSlotList()
     self:RenderCandidateList()
+
+    if ns.WeightsUI and ns.WeightsUI:IsShown() then
+        ns.WeightsUI:Refresh()
+    end
 end
 
 function UI:SelectSpec(specKey)
@@ -1023,6 +1088,17 @@ function UI:SetLevel(newLevel)
     local clamped = math.max(1, math.min(60, math.floor(tonumber(newLevel) or 60)))
     state.level = clamped
     self:Recalculate()
+end
+
+function UI:GetCurrentSpecKey()
+    return state.specKey
+end
+
+function UI:OpenWeights()
+    self:Show()
+    if mainFrame and mainFrame:IsShown() and ns.WeightsUI then
+        ns.WeightsUI:Show(mainFrame)
+    end
 end
 
 function UI:IsShown()
@@ -1051,6 +1127,9 @@ end
 function UI:Hide()
     if mainFrame and mainFrame:IsShown() then
         mainFrame:Hide()
+    end
+    if ns.WeightsUI then
+        ns.WeightsUI:OnMainFrameHide()
     end
 end
 

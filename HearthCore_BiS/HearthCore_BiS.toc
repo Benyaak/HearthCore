@@ -7,6 +7,8 @@
 ## X-Part-Of: HearthCore
 
 Specs.lua
+Weights.lua
 Engine.lua
+WeightsUI.lua
 UI.lua
 Init.lua

@@ -13,6 +13,7 @@ local DEFAULTS = {
         world = true,
     },
     lastSpecByClass = {},
+    customWeights = {},
 }
 
 local mod = {}
@@ -35,6 +36,10 @@ local function RegisterSlashCommands()
     SLASH_HEARTHCOREBIS2 = "/hcbis"
     SlashCmdList["HEARTHCOREBIS"] = function(msg)
         local trimmed = strtrim(msg or "")
+        if strlower(trimmed) == "weights" then
+            ns.UI:OpenWeights()
+            return
+        end
         local lvl = tonumber(trimmed)
         if lvl and lvl >= 1 and lvl <= 60 then
             ns.UI:Show()
@@ -54,6 +59,10 @@ function mod:OpenAtLevel(level)
     if level then
         ns.UI:SetLevel(level)
     end
+end
+
+function mod:OpenWeights()
+    ns.UI:OpenWeights()
 end
 
 function mod:OnInitialize()
@@ -88,6 +97,16 @@ function mod:BuildSettings(panel, ui)
 
     ui.CreateButton(panel, "Open Best in Slot", 170, function()
         ns.UI:Show()
+    end)
+    ui.CreateButton(panel, "Edit Stat Weights", 170, function()
+        ns.UI:OpenWeights()
+    end)
+    ui.CreateButton(panel, "Reset Custom Weights", 170, function()
+        if ns.Weights then
+            ns.Weights:ResetAll(mod.db)
+        end
+        HearthCore:Print("All custom stat weights reset to defaults.")
+        RefreshIfVisible()
     end)
 
     ui.CreateSpacer(panel, 6)

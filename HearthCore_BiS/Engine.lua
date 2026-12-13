@@ -285,9 +285,15 @@ local function CanEquipInDisplaySlot(item, slotInfo, classInfo, spec, targetLeve
     return true
 end
 
-function Engine:ScoreItem(item, spec, slotInfo, targetLevel, raceToken)
+function Engine:ScoreItem(item, spec, slotInfo, targetLevel, raceToken, weightProfile)
     local score = 0
-    local weights = spec.weights
+    local weights = (weightProfile and weightProfile.weights) or spec.weights
+    local dpsWeight = (weightProfile and weightProfile.dpsWeight ~= nil) and weightProfile.dpsWeight
+        or (spec.dpsWeight or 0)
+    local rangedDpsWeight = (weightProfile and weightProfile.rangedDpsWeight ~= nil)
+            and weightProfile.rangedDpsWeight
+        or (spec.rangedDpsWeight or 0)
+    local procScale = (weightProfile and weightProfile.procScale) or 1.0
     local ratingScale = math.min(2.0, 60 / math.max(15, targetLevel or 60))
 
     if item.st then
@@ -307,11 +313,11 @@ function Engine:ScoreItem(item, spec, slotInfo, targetLevel, raceToken)
     if item.dps and item.dps > 0 then
         local dpsW = 0
         if slotInfo.isRanged then
-            dpsW = spec.rangedDpsWeight or 0
+            dpsW = rangedDpsWeight
         elseif slotInfo.isOffHand then
-            dpsW = (spec.dpsWeight or 0) * 0.45
+            dpsW = dpsWeight * 0.45
         elseif slotInfo.isMainHand then
-            dpsW = spec.dpsWeight or 0
+            dpsW = dpsWeight
         end
 
         if dpsW > 0 then
@@ -353,7 +359,7 @@ function Engine:ScoreItem(item, spec, slotInfo, targetLevel, raceToken)
 
     -- Curated proc / on-use bonus for iconic non-stat effects
     if item.pb and spec.roleKey and item.pb[spec.roleKey] then
-        score = score + item.pb[spec.roleKey]
+        score = score + (item.pb[spec.roleKey] * procScale)
     end
 
     return score
@@ -457,6 +463,8 @@ function Engine:CalculateSlot(slotInfo, params)
     classInfo.token = params.classToken
 
     local spec = ns.Specs:GetSpecByKey(params.classToken, params.specKey)
+    local weightProfile = params.weightProfile
+        or (ns.Weights and ns.Weights:GetEffectiveProfile(params.classToken, spec.key, params.db) or nil)
     local targetLevel = math.max(1, math.min(60, math.floor(params.level or 60)))
     local factionId = params.factionId or 1
     local maxPhase = params.maxPhase or 2
@@ -473,7 +481,8 @@ function Engine:CalculateSlot(slotInfo, params)
                     if CanEquipInDisplaySlot(item, slotInfo, classInfo, spec, targetLevel) then
                         local matchedSources = GetMatchingSources(item, factionId, params.sourceFilters)
                         if matchedSources then
-                            local score = self:ScoreItem(item, spec, slotInfo, targetLevel, params.raceToken)
+                            local score =
+                                self:ScoreItem(item, spec, slotInfo, targetLevel, params.raceToken, weightProfile)
                             if score > 0 then
                                 tinsert(candidates, {
                                     item = item,
@@ -502,7 +511,7 @@ function Engine:CalculateSlot(slotInfo, params)
     local equippedItem = equippedId and self:GetItemById(equippedId) or nil
     local equippedScore = 0
     if equippedItem then
-        equippedScore = self:ScoreItem(equippedItem, spec, slotInfo, targetLevel, params.raceToken)
+        equippedScore = self:ScoreItem(equippedItem, spec, slotInfo, targetLevel, params.raceToken, weightProfile)
     end
 
     local bagMap = params.bagMap or {}
@@ -532,6 +541,8 @@ end
 
 function Engine:CalculateAll(params)
     local equippedMap, bagMap = self:GetOwnedItemMap()
+    local weightProfile = params.weightProfile
+        or (ns.Weights and ns.Weights:GetEffectiveProfile(params.classToken, params.specKey, params.db) or nil)
     local runParams = {
         classToken = params.classToken,
         specKey = params.specKey,
@@ -543,6 +554,8 @@ function Engine:CalculateAll(params)
         limit = params.limit or 25,
         equippedMap = equippedMap,
         bagMap = bagMap,
+        weightProfile = weightProfile,
+        db = params.db,
     }
 
     local results = {}
