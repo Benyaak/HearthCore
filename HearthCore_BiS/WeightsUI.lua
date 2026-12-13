@@ -619,9 +619,7 @@ function WeightsUI:Refresh()
 
     SetFrameTitle(drawerFrame, "Stat Weights - " .. spec.name)
     if profile.isCustom then
-        drawerFrame.statusText:SetText(
-            string.format("|cffE87A30Custom scale|r (%d edited)", profile.modifiedCount)
-        )
+        drawerFrame.statusText:SetText(string.format("|cffE87A30Custom scale|r (%d edited)", profile.modifiedCount))
     else
         drawerFrame.statusText:SetText("|cffaaaaaaUsing default weights|r")
     end

@@ -10,6 +10,15 @@ local hookedButtons = {}
 local pendingRefresh = false
 local ldbCallbackRegistered = false
 
+local GEOMETRY_METHODS = {
+    "GetLeft",
+    "GetRight",
+    "GetTop",
+    "GetBottom",
+    "GetCenter",
+    "GetRect",
+}
+
 local BLIZZARD_IGNORE_EXACT = {
     AddonCompartmentFrame = true,
     ExpansionLandingPageMinimapButton = true,
@@ -141,6 +150,149 @@ local function IsCollectibleMinimapChild(child, excludedTokens)
     return true
 end
 
+local function GetAccessibleRect(frame)
+    if not frame or not frame.GetLeft or not frame.GetRight or not frame.GetTop or not frame.GetBottom then
+        return nil
+    end
+    local left, right, top, bottom = frame:GetLeft(), frame:GetRight(), frame:GetTop(), frame:GetBottom()
+    if
+        not HearthCore:IsAccessibleValue(left)
+        or not HearthCore:IsAccessibleValue(right)
+        or not HearthCore:IsAccessibleValue(top)
+        or not HearthCore:IsAccessibleValue(bottom)
+    then
+        return nil
+    end
+    if type(left) ~= "number" or type(right) ~= "number" or type(top) ~= "number" or type(bottom) ~= "number" then
+        return nil
+    end
+    return left, bottom, math.max(0, right - left), math.max(0, top - bottom)
+end
+
+local function GetFallbackRect(button)
+    local candidates = {
+        ns.Drawer and ns.Drawer.GetFrame and ns.Drawer:GetFrame() or nil,
+        ns.GetAnchorButton and ns.GetAnchorButton() or nil,
+        Minimap,
+    }
+    for _, candidate in ipairs(candidates) do
+        if candidate and candidate ~= button then
+            local left, bottom, width, height = GetAccessibleRect(candidate)
+            if left then
+                return left, bottom, width, height
+            end
+        end
+    end
+
+    local screenW = UIParent and UIParent.GetWidth and UIParent:GetWidth() or nil
+    if not HearthCore:IsAccessibleValue(screenW) or type(screenW) ~= "number" then
+        screenW = GetScreenWidth and GetScreenWidth() or 1024
+    end
+    if not HearthCore:IsAccessibleValue(screenW) or type(screenW) ~= "number" then
+        screenW = 1024
+    end
+
+    local screenH = UIParent and UIParent.GetHeight and UIParent:GetHeight() or nil
+    if not HearthCore:IsAccessibleValue(screenH) or type(screenH) ~= "number" then
+        screenH = GetScreenHeight and GetScreenHeight() or 768
+    end
+    if not HearthCore:IsAccessibleValue(screenH) or type(screenH) ~= "number" then
+        screenH = 768
+    end
+
+    local bw, bh
+    if button and button.GetSize then
+        bw, bh = button:GetSize()
+    end
+    if not HearthCore:IsAccessibleValue(bw) or type(bw) ~= "number" or bw <= 0 then
+        bw = 32
+    end
+    if not HearthCore:IsAccessibleValue(bh) or type(bh) ~= "number" or bh <= 0 then
+        bh = 32
+    end
+
+    return math.max(0, screenW - 100), math.max(0, screenH - 100), bw, bh
+end
+
+local function InstallGeometryFallbacks(button)
+    local btnState = savedStates[button]
+    if not btnState or btnState.geometryWrapped then
+        return
+    end
+    if button.IsProtected and button:IsProtected() then
+        return
+    end
+
+    local origRaw = {}
+    for _, methodName in ipairs(GEOMETRY_METHODS) do
+        local origFn = button[methodName]
+        if type(origFn) == "function" then
+            origRaw[methodName] = rawget(button, methodName)
+            if methodName == "GetCenter" then
+                button[methodName] = function(frameSelf)
+                    local x, y = origFn(frameSelf)
+                    if
+                        not HearthCore:IsAccessibleValue(x)
+                        or not HearthCore:IsAccessibleValue(y)
+                        or (x ~= nil and y ~= nil)
+                        or not collected[frameSelf]
+                    then
+                        return x, y
+                    end
+                    local left, bottom, width, height = GetFallbackRect(frameSelf)
+                    return left + width / 2, bottom + height / 2
+                end
+            elseif methodName == "GetRect" then
+                button[methodName] = function(frameSelf)
+                    local left, bottom, width, height = origFn(frameSelf)
+                    if
+                        not HearthCore:IsAccessibleValue(left)
+                        or not HearthCore:IsAccessibleValue(bottom)
+                        or not HearthCore:IsAccessibleValue(width)
+                        or not HearthCore:IsAccessibleValue(height)
+                        or (left ~= nil and bottom ~= nil and width ~= nil and height ~= nil)
+                        or not collected[frameSelf]
+                    then
+                        return left, bottom, width, height
+                    end
+                    return GetFallbackRect(frameSelf)
+                end
+            else
+                local edge = methodName
+                button[methodName] = function(frameSelf)
+                    local val = origFn(frameSelf)
+                    if not HearthCore:IsAccessibleValue(val) or val ~= nil or not collected[frameSelf] then
+                        return val
+                    end
+                    local left, bottom, width, height = GetFallbackRect(frameSelf)
+                    if edge == "GetLeft" then
+                        return left
+                    elseif edge == "GetRight" then
+                        return left + width
+                    elseif edge == "GetBottom" then
+                        return bottom
+                    end
+                    return bottom + height
+                end
+            end
+        end
+    end
+
+    btnState.origRawMethods = origRaw
+    btnState.geometryWrapped = true
+end
+
+local function RestoreGeometryFallbacks(button, btnState)
+    if not btnState or not btnState.geometryWrapped then
+        return
+    end
+    for _, methodName in ipairs(GEOMETRY_METHODS) do
+        button[methodName] = btnState.origRawMethods and btnState.origRawMethods[methodName] or nil
+    end
+    btnState.origRawMethods = nil
+    btnState.geometryWrapped = nil
+end
+
 local function SaveButtonState(button, ldbName)
     if savedStates[button] then
         return
@@ -245,6 +397,7 @@ local function RestoreButton(button)
             pcall(ldbIcon.ShowOnEnter, ldbIcon, state.ldbName, true)
         end
     end
+    RestoreGeometryFallbacks(button, state)
     savedStates[button] = nil
 end
 
@@ -280,6 +433,7 @@ local function CollectButton(button, ldbName)
         return
     end
     SaveButtonState(button, ldbName)
+    InstallGeometryFallbacks(button)
     HookCollectedButton(button)
     button:SetMovable(false)
     if button.RegisterForDrag then
@@ -342,12 +496,13 @@ function Collector:Scan()
         for _, ldbName in ipairs(ldbIcon:GetButtonList()) do
             if ldbName ~= "HearthCore" then
                 local btn = ldbIcon:GetMinimapButton(ldbName)
+                local btnProtected = btn and btn.IsProtected and btn:IsProtected()
                 local btnName = btn and btn.GetName and btn:GetName()
                 local btnShown = btn and btn.IsShown and btn:IsShown()
                 local btnEnabled = not btn or not btn.IsEnabled or btn:IsEnabled()
                 local btnMouse = not btn or not btn.IsMouseEnabled or btn:IsMouseEnabled()
                 local hasName = btn and HearthCore:IsAccessibleString(btnName)
-                local validBtn = hasName and HearthCore:IsAccessibleValue(btnShown)
+                local validBtn = not btnProtected and hasName and HearthCore:IsAccessibleValue(btnShown)
                 local canCollect = collected[btn] or (btnShown and btnEnabled and btnMouse)
                 if validBtn and canCollect and not ShouldIgnoreName(btnName, excludedTokens) then
                     CollectButton(btn, ldbName)

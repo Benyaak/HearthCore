@@ -290,8 +290,7 @@ function Engine:ScoreItem(item, spec, slotInfo, targetLevel, raceToken, weightPr
     local weights = (weightProfile and weightProfile.weights) or spec.weights
     local dpsWeight = (weightProfile and weightProfile.dpsWeight ~= nil) and weightProfile.dpsWeight
         or (spec.dpsWeight or 0)
-    local rangedDpsWeight = (weightProfile and weightProfile.rangedDpsWeight ~= nil)
-            and weightProfile.rangedDpsWeight
+    local rangedDpsWeight = (weightProfile and weightProfile.rangedDpsWeight ~= nil) and weightProfile.rangedDpsWeight
         or (spec.rangedDpsWeight or 0)
     local procScale = (weightProfile and weightProfile.procScale) or 1.0
     local ratingScale = math.min(2.0, 60 / math.max(15, targetLevel or 60))
@@ -603,17 +602,11 @@ function Engine:CalculateAll(params)
             local comboScore = best1H.score + bestOH.score
             if best2H.score >= comboScore then
                 ohRes.coveredByTwoHand = best2H.item
-                mhRes.weaponAdvice = string.format(
-                    "Best setup: Two-Hand (%.0f) > 1H + Off-Hand (%.0f)",
-                    best2H.score,
-                    comboScore
-                )
+                mhRes.weaponAdvice =
+                    string.format("Best setup: Two-Hand (%.0f) > 1H + Off-Hand (%.0f)", best2H.score, comboScore)
             else
-                mhRes.weaponAdvice = string.format(
-                    "Best setup: 1H + Off-Hand (%.0f) > Two-Hand (%.0f)",
-                    comboScore,
-                    best2H.score
-                )
+                mhRes.weaponAdvice =
+                    string.format("Best setup: 1H + Off-Hand (%.0f) > Two-Hand (%.0f)", comboScore, best2H.score)
             end
         elseif best2H and not bestOH then
             ohRes.coveredByTwoHand = best2H.item

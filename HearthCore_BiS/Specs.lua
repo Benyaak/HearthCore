@@ -1374,7 +1374,7 @@ function Specs:DetectPlayerSpecKey(classToken)
         local bestTab = 1
         local bestPoints = -1
         for tabIndex = 1, 3 do
-            local ok, a, b, c, d, e = pcall(GetTalentTabInfo, tabIndex)
+            local ok, _, _, c, _, e = pcall(GetTalentTabInfo, tabIndex)
             if ok then
                 -- Classic signature: name, iconTexture, pointsSpent, ... OR id, name, desc, icon, pointsSpent
                 local pts = nil

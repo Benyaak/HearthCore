@@ -2,7 +2,7 @@
 ## Title: |cffE87A30HearthCore|r - BiS Data
 ## Notes: Pre-compiled World of Warcraft: Forever item and source database for HearthCore BiS (Load-on-Demand).
 ## Author: Benyaak
-## Version: 0.2.0
+## Version: 0.2.1
 ## Dependencies: HearthCore
 ## LoadOnDemand: 1
 ## X-Part-Of: HearthCore

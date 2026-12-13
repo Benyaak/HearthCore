@@ -53,6 +53,55 @@ local function SetOutsideWatcherActive(active)
     end
 end
 
+local function HasValidPosition(frame)
+    if not frame or not frame.GetCenter or not frame.GetLeft then
+        return false
+    end
+    local left = frame:GetLeft()
+    local x, y = frame:GetCenter()
+    return HearthCore:IsAccessibleValue(left)
+        and HearthCore:IsAccessibleValue(x)
+        and HearthCore:IsAccessibleValue(y)
+        and type(left) == "number"
+        and type(x) == "number"
+        and type(y) == "number"
+end
+
+local function AnchorDrawer(f)
+    local anchor = ns.GetAnchorButton and ns.GetAnchorButton() or nil
+    if not HasValidPosition(anchor) then
+        anchor = HasValidPosition(Minimap) and Minimap or nil
+    end
+
+    f:ClearAllPoints()
+    if not anchor then
+        f:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -24, -180)
+        return
+    end
+
+    local ax, ay = anchor:GetCenter()
+    local ux, uy
+    if UIParent and UIParent.GetCenter then
+        ux, uy = UIParent:GetCenter()
+    end
+    if
+        not HearthCore:IsAccessibleValue(ux)
+        or not HearthCore:IsAccessibleValue(uy)
+        or type(ux) ~= "number"
+        or type(uy) ~= "number"
+    then
+        f:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -6)
+        return
+    end
+
+    local vert = (ay >= uy) and "TOP" or "BOTTOM"
+    local horiz = (ax >= ux) and "RIGHT" or "LEFT"
+    local relVert = (vert == "TOP") and "BOTTOM" or "TOP"
+    local yOffset = (vert == "TOP") and -6 or 6
+
+    f:SetPoint(vert .. horiz, anchor, relVert .. horiz, 0, yOffset)
+end
+
 local function EnsureDrawerFrame()
     if drawerFrame then
         return drawerFrame
@@ -61,8 +110,10 @@ local function EnsureDrawerFrame()
     local template = BackdropTemplateMixin and "BackdropTemplate" or nil
     local f = CreateFrame("Frame", "HearthCoreMinimapDrawer", UIParent, template)
     f:SetFrameStrata("DIALOG")
+    f:SetSize(140, 64)
     f:SetClampedToScreen(true)
     f:EnableMouse(true)
+    AnchorDrawer(f)
     f:Hide()
 
     if f.SetBackdrop then
@@ -98,27 +149,8 @@ local function EnsureDrawerFrame()
     return drawerFrame
 end
 
-local function AnchorDrawer(f)
-    local anchor = ns.GetAnchorButton and ns.GetAnchorButton() or Minimap
-    f:ClearAllPoints()
-    if not anchor then
-        f:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -24, -180)
-        return
-    end
-
-    local ax, ay = anchor:GetCenter()
-    local ux, uy = UIParent:GetCenter()
-    if not ax or not ay or not ux or not uy then
-        f:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -6)
-        return
-    end
-
-    local vert = (ay >= uy) and "TOP" or "BOTTOM"
-    local horiz = (ax >= ux) and "RIGHT" or "LEFT"
-    local relVert = (vert == "TOP") and "BOTTOM" or "TOP"
-    local yOffset = (vert == "TOP") and -6 or 6
-
-    f:SetPoint(vert .. horiz, anchor, relVert .. horiz, 0, yOffset)
+function Drawer:GetFrame()
+    return drawerFrame
 end
 
 function Drawer:Layout()
@@ -128,6 +160,7 @@ function Drawer:Layout()
     end
 
     local f = EnsureDrawerFrame()
+    AnchorDrawer(f)
     local db = mod.db
     local cols = math.max(1, db.columns or 5)
     local iconSize = math.max(20, db.iconSize or 32)

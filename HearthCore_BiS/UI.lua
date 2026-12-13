@@ -1046,11 +1046,8 @@ function UI:Recalculate()
 
     if HearthCoreBiSData and HearthCoreBiSData.meta then
         local m = HearthCoreBiSData.meta
-        local footerText = string.format(
-            "Forever %s  |  %d items",
-            tostring(m.wowfBuild or "1.60"),
-            tonumber(m.itemCount) or 0
-        )
+        local footerText =
+            string.format("Forever %s  |  %d items", tostring(m.wowfBuild or "1.60"), tonumber(m.itemCount) or 0)
         if state.isCustomWeights then
             footerText = footerText .. "  |  |cffE87A30Custom Weights|r"
         end
