@@ -11,6 +11,8 @@ TOC_TARGETS = [
     ("HearthCore.toc", True),
     ("HearthCore_Minimap/HearthCore_Minimap.toc", False),
     ("HearthCore_Chat/HearthCore_Chat.toc", False),
+    ("HearthCore_BiS/HearthCore_BiS.toc", False),
+    ("HearthCore_BiS_Data/HearthCore_BiS_Data.toc", False),
 ]
 
 REQUIRED_HEADERS = ("Interface", "Title", "Notes", "Author", "Version")

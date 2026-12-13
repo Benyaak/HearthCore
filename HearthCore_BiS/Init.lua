@@ -1,0 +1,126 @@
+local _, ns = ...
+
+local DEFAULTS = {
+    includePhase2 = false,
+    sourceFilters = {
+        dungeon = true,
+        raid = true,
+        quest = true,
+        crafted = true,
+        rep = true,
+        pvp = true,
+        vendor = true,
+        world = true,
+    },
+    lastSpecByClass = {},
+}
+
+local mod = {}
+ns.module = mod
+
+local slashRegistered = false
+
+local function RefreshIfVisible()
+    if mod.enabled and ns.UI and ns.UI:IsShown() then
+        ns.UI:Recalculate()
+    end
+end
+
+local function RegisterSlashCommands()
+    if slashRegistered then
+        return
+    end
+    slashRegistered = true
+    SLASH_HEARTHCOREBIS1 = "/bis"
+    SLASH_HEARTHCOREBIS2 = "/hcbis"
+    SlashCmdList["HEARTHCOREBIS"] = function(msg)
+        local trimmed = strtrim(msg or "")
+        local lvl = tonumber(trimmed)
+        if lvl and lvl >= 1 and lvl <= 60 then
+            ns.UI:Show()
+            ns.UI:SetLevel(lvl)
+        else
+            ns.UI:Toggle()
+        end
+    end
+end
+
+function mod:ToggleWindow()
+    ns.UI:Toggle()
+end
+
+function mod:OpenAtLevel(level)
+    ns.UI:Show()
+    if level then
+        ns.UI:SetLevel(level)
+    end
+end
+
+function mod:OnInitialize()
+    RegisterSlashCommands()
+end
+
+function mod:OnEnable()
+    RegisterSlashCommands()
+    HearthCore:RegisterEvent(self, "PLAYER_EQUIPMENT_CHANGED", RefreshIfVisible)
+    HearthCore:RegisterEvent(self, "BAG_UPDATE_DELAYED", RefreshIfVisible)
+    HearthCore:RegisterEvent(self, "PLAYER_LEVEL_UP", function(_, _, newLevel)
+        if mod.enabled and ns.UI and ns.UI:IsShown() then
+            ns.UI:SetLevel(newLevel)
+        end
+    end)
+end
+
+function mod:OnDisable()
+    if ns.UI then
+        ns.UI:Hide()
+    end
+end
+
+function mod:BuildSettings(panel, ui)
+    ui.CreateHeader(panel, "Best in Slot")
+    ui.CreateDescription(
+        panel,
+        "Native Blizzard-style Best-in-Slot gear calculator for World of Warcraft: Forever. "
+            .. "Use /bis, /bis <level>, or /hc bis to open the window."
+    )
+    ui.CreateSpacer(panel, 4)
+
+    ui.CreateButton(panel, "Open Best in Slot", 170, function()
+        ns.UI:Show()
+    end)
+
+    ui.CreateSpacer(panel, 6)
+    ui.CreateCheckbox(
+        panel,
+        "Include Phase 2 Items",
+        "Shows Phase 2 raid and endgame items alongside Phase 1 gear.",
+        function()
+            return mod.db.includePhase2
+        end,
+        function(val)
+            mod.db.includePhase2 = val
+            RefreshIfVisible()
+        end
+    )
+
+    ui.CreateSpacer(panel, 6)
+    ui.CreateHeader(panel, "Default Item Sources")
+    for _, srcInfo in ipairs(ns.Engine.SOURCE_TYPES) do
+        local key = srcInfo.key
+        ui.CreateCheckbox(
+            panel,
+            srcInfo.label,
+            "Include items obtained from " .. srcInfo.label .. " in BiS rankings.",
+            function()
+                return mod.db.sourceFilters[key] ~= false
+            end,
+            function(val)
+                mod.db.sourceFilters[key] = val
+                RefreshIfVisible()
+            end
+        )
+    end
+end
+
+HearthCore:RegisterModule("BiS", "Best in Slot", DEFAULTS, mod)

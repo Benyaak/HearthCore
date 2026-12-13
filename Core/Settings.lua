@@ -468,6 +468,18 @@ SlashCmdList["HEARTHCORE"] = function(msg)
             HearthCore:EnableModule(mod.name)
         end
         HearthCore:Print("Reset settings for module:", mod.displayName)
+    elseif cmd == "bis" then
+        local mod = HearthCore:GetModule("BiS")
+        if mod and mod.ToggleWindow then
+            local lvl = arg and tonumber(strtrim(arg)) or nil
+            if lvl and mod.OpenAtLevel then
+                mod:OpenAtLevel(lvl)
+            else
+                mod:ToggleWindow()
+            end
+        else
+            HearthCore:Print("Best in Slot module is not loaded.")
+        end
     elseif cmd == "icons" then
         local mod = HearthCore:GetModule("Minimap")
         if mod and mod.PrintDiagnostics then
@@ -476,7 +488,7 @@ SlashCmdList["HEARTHCORE"] = function(msg)
             HearthCore:Print("Minimap module is not loaded.")
         end
     else
-        local help = "Commands: /hc | /hc status | /hc debug | /hc icons"
+        local help = "Commands: /hc | /hc bis [level] | /hc status | /hc debug | /hc icons"
         help = help .. " | /hc enable <module> | /hc disable <module> | /hc reset <module>"
         HearthCore:Print(help)
     end

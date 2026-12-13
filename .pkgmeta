@@ -9,6 +9,8 @@ externals:
 move-folders:
   HearthCore/HearthCore_Minimap: HearthCore_Minimap
   HearthCore/HearthCore_Chat: HearthCore_Chat
+  HearthCore/HearthCore_BiS: HearthCore_BiS
+  HearthCore/HearthCore_BiS_Data: HearthCore_BiS_Data
 
 ignore:
   - .github

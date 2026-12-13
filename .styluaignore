@@ -1,0 +1,5 @@
+Libs/
+HearthCore_BiS_Data/
+.cache/
+.release/
+dist/

@@ -2,7 +2,7 @@
 ## Title: |cffE87A30HearthCore|r - Minimap
 ## Notes: Collects minimap addon icons into a single clean HearthCore toggle drawer.
 ## Author: Benyaak
-## Version: 0.1.1
+## Version: 0.2.0
 ## Dependencies: HearthCore
 ## X-Part-Of: HearthCore
 

@@ -98,6 +98,14 @@ $Junctions = @(
     @{
         Name   = "HearthCore_Minimap"
         Target = (Join-Path $RepoRoot "HearthCore_Minimap")
+    },
+    @{
+        Name   = "HearthCore_BiS"
+        Target = (Join-Path $RepoRoot "HearthCore_BiS")
+    },
+    @{
+        Name   = "HearthCore_BiS_Data"
+        Target = (Join-Path $RepoRoot "HearthCore_BiS_Data")
     }
 )
 

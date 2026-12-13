@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: |cffE87A30HearthCore|r - BiS
+## Notes: Native Blizzard-style Best-in-Slot gear calculator for World of Warcraft: Forever.
+## Author: Benyaak
+## Version: 0.2.0
+## Dependencies: HearthCore
+## X-Part-Of: HearthCore
+
+Specs.lua
+Engine.lua
+UI.lua
+Init.lua

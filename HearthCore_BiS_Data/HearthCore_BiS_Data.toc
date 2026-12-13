@@ -1,0 +1,13 @@
+## Interface: 16001
+## Title: |cffE87A30HearthCore|r - BiS Data
+## Notes: Pre-compiled World of Warcraft: Forever item and source database for HearthCore BiS (Load-on-Demand).
+## Author: Benyaak
+## Version: 0.2.0
+## Dependencies: HearthCore
+## LoadOnDemand: 1
+## X-Part-Of: HearthCore
+
+Meta.lua
+Items_Armor.lua
+Items_Accessories.lua
+Items_Weapons.lua

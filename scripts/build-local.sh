@@ -44,12 +44,16 @@ cp -R "${CACHE_DIR}/"* "${STAGE_DIR}/HearthCore/Libs/"
 # Stage modular sub-addons
 cp -R "${ROOT_DIR}/HearthCore_Minimap" "${STAGE_DIR}/HearthCore_Minimap"
 cp -R "${ROOT_DIR}/HearthCore_Chat" "${STAGE_DIR}/HearthCore_Chat"
+cp -R "${ROOT_DIR}/HearthCore_BiS" "${STAGE_DIR}/HearthCore_BiS"
+cp -R "${ROOT_DIR}/HearthCore_BiS_Data" "${STAGE_DIR}/HearthCore_BiS_Data"
 
 # Replace @project-version@ token for local builds
 for toc in \
     "${STAGE_DIR}/HearthCore/HearthCore.toc" \
     "${STAGE_DIR}/HearthCore_Minimap/HearthCore_Minimap.toc" \
-    "${STAGE_DIR}/HearthCore_Chat/HearthCore_Chat.toc"; do
+    "${STAGE_DIR}/HearthCore_Chat/HearthCore_Chat.toc" \
+    "${STAGE_DIR}/HearthCore_BiS/HearthCore_BiS.toc" \
+    "${STAGE_DIR}/HearthCore_BiS_Data/HearthCore_BiS_Data.toc"; do
     sed -i.bak 's/@project-version@/local-dev/g' "${toc}"
     rm -f "${toc}.bak"
 done
@@ -57,7 +61,7 @@ done
 rm -f "${ZIP_PATH}"
 (
     cd "${STAGE_DIR}"
-    zip -rq "${ZIP_PATH}" HearthCore HearthCore_Minimap HearthCore_Chat
+    zip -rq "${ZIP_PATH}" HearthCore HearthCore_Minimap HearthCore_Chat HearthCore_BiS HearthCore_BiS_Data
 )
 
 echo "Built local package: ${ZIP_PATH}"

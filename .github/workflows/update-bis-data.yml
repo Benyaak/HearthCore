@@ -1,0 +1,32 @@
+name: Update BiS Data
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-bis-data:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Regenerate WoW Forever BiS database
+        run: python3 scripts/generate_bis_data.py --refresh
+
+      - name: Validate TOC files and .pkgmeta
+        run: python3 scripts/validate_toc.py
+
+      - name: Commit updated data if changed
+        run: |
+          if git diff --quiet HearthCore_BiS_Data/; then
+            echo "No BiS data changes detected."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add HearthCore_BiS_Data/
+          git commit -m "chore(bis): refresh WoW Forever BiS database"
+          git push
