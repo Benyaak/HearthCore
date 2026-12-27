@@ -36,6 +36,50 @@ All modules live in one package and can be toggled individually in-game from the
 - Load-on-Demand data addon (`HearthCore_BiS_Data`) keeps memory usage at zero until the BiS window is opened
 - Automated offline data pipeline (`python3 scripts/generate_bis_data.py --refresh`) pulls live MIT-licensed WoW: Forever item and source data from `wowsims/forever` and `wago.tools` DB2 metadata
 
+### `HearthCore_Export` (Character Export)
+- Exports character profile, equipped gear, bags, cached bank, professions, talents, reputations, and currencies for the **HearthCore** web app
+- Produces a single-line versioned Base64 JSON string (`HC1:<base64>`) with an optional **Raw JSON** toggle
+- Automatically caches bank contents when you open your bank (stored per character in `HearthCoreDB`)
+- Configurable include toggles for every data category plus optional full item hyperlink strings
+- Open with `/hc export`, `/hc export json`, `/hc export hc1`, or the **Character Export** settings panel
+
+#### Web App Decoder (`HC1:<base64>`)
+
+```ts
+export function decodeHearthCoreExport(input: string) {
+  const trimmed = input.trim();
+  if (trimmed.startsWith("HC1:")) {
+    const bin = atob(trimmed.slice(4));
+    const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+    const json = new TextDecoder().decode(bytes);
+    return JSON.parse(json);
+  }
+  return JSON.parse(trimmed); // Raw JSON fallback
+}
+```
+
+#### Export Payload Shape (`schemaVersion: 1`)
+
+Top-level JSON keys (optional sections are omitted when unchecked in settings):
+
+```json
+{
+  "schemaVersion": 1,
+  "format": "hearthcore",
+  "addonVersion": "0.3.0",
+  "exportedAt": 1735300000,
+  "client": { "version": "...", "build": "...", "interface": 16001, "locale": "enUS", "region": "EU" },
+  "character": { "name": "...", "realm": "...", "normalizedRealm": "...", "guid": "...", "faction": "...", "race": "...", "raceFile": "...", "class": "...", "classFile": "...", "level": 60, "sex": 2, "money": 0, "guild": null, "zone": "...", "subZone": "...", "itemLevel": null },
+  "equipment": [{ "slotId": 1, "slotName": "HEAD", "itemId": 0, "name": "...", "quality": 4, "itemLevel": 60, "icon": 0, "enchantId": 0, "gems": [], "suffixId": 0, "bonusIds": [], "link": "..." }],
+  "bags": [{ "bagId": 0, "name": "...", "numSlots": 16, "freeSlots": 5, "bagType": 0, "containerItemId": null, "items": [] }],
+  "bank": { "cached": true, "cachedAt": 1735300000, "containers": [] },
+  "professions": [{ "name": "...", "skillLine": 0, "rank": 300, "maxRank": 300, "rankModifier": 0, "icon": 0, "category": "primary" }],
+  "talents": { "system": "traits", "specId": 0, "specName": "...", "exportString": "...", "nodes": [] },
+  "reputations": [{ "factionId": 0, "name": "...", "reaction": 5, "standing": 0, "min": 0, "max": 0, "atWar": false }],
+  "currencies": [{ "currencyId": 0, "name": "...", "quantity": 0, "maxQuantity": 0, "quality": 1, "icon": 0 }]
+}
+```
+
 ## Installation
 
 1. Download the latest release `.zip` from CurseForge or GitHub Releases.
@@ -45,6 +89,7 @@ All modules live in one package and can be toggled individually in-game from the
    - `HearthCore_Chat/`
    - `HearthCore_BiS/`
    - `HearthCore_BiS_Data/`
+   - `HearthCore_Export/`
 3. Restart or `/reload` the game.
 
 ## Slash Commands
@@ -55,6 +100,7 @@ All modules live in one package and can be toggled individually in-game from the
 - `/hc status` — Print loaded modules and their status
 - `/hc debug` — Toggle debug logging
 - `/hc reset <module>` — Reset a module's settings (e.g. `/hc reset Minimap`)
+- `/hc export [hc1|json]` — Open the Character Export popup for the HearthCore web app
 
 ## Local Development Build
 

@@ -13,6 +13,7 @@ TOC_TARGETS = [
     ("HearthCore_Chat/HearthCore_Chat.toc", False),
     ("HearthCore_BiS/HearthCore_BiS.toc", False),
     ("HearthCore_BiS_Data/HearthCore_BiS_Data.toc", False),
+    ("HearthCore_Export/HearthCore_Export.toc", False),
 ]
 
 REQUIRED_HEADERS = ("Interface", "Title", "Notes", "Author", "Version")

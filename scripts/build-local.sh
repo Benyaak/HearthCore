@@ -46,6 +46,7 @@ cp -R "${ROOT_DIR}/HearthCore_Minimap" "${STAGE_DIR}/HearthCore_Minimap"
 cp -R "${ROOT_DIR}/HearthCore_Chat" "${STAGE_DIR}/HearthCore_Chat"
 cp -R "${ROOT_DIR}/HearthCore_BiS" "${STAGE_DIR}/HearthCore_BiS"
 cp -R "${ROOT_DIR}/HearthCore_BiS_Data" "${STAGE_DIR}/HearthCore_BiS_Data"
+cp -R "${ROOT_DIR}/HearthCore_Export" "${STAGE_DIR}/HearthCore_Export"
 
 # Replace @project-version@ token for local builds
 for toc in \
@@ -53,7 +54,8 @@ for toc in \
     "${STAGE_DIR}/HearthCore_Minimap/HearthCore_Minimap.toc" \
     "${STAGE_DIR}/HearthCore_Chat/HearthCore_Chat.toc" \
     "${STAGE_DIR}/HearthCore_BiS/HearthCore_BiS.toc" \
-    "${STAGE_DIR}/HearthCore_BiS_Data/HearthCore_BiS_Data.toc"; do
+    "${STAGE_DIR}/HearthCore_BiS_Data/HearthCore_BiS_Data.toc" \
+    "${STAGE_DIR}/HearthCore_Export/HearthCore_Export.toc"; do
     sed -i.bak 's/@project-version@/local-dev/g' "${toc}"
     rm -f "${toc}.bak"
 done
@@ -61,7 +63,7 @@ done
 rm -f "${ZIP_PATH}"
 (
     cd "${STAGE_DIR}"
-    zip -rq "${ZIP_PATH}" HearthCore HearthCore_Minimap HearthCore_Chat HearthCore_BiS HearthCore_BiS_Data
+    zip -rq "${ZIP_PATH}" HearthCore HearthCore_Minimap HearthCore_Chat HearthCore_BiS HearthCore_BiS_Data HearthCore_Export
 )
 
 echo "Built local package: ${ZIP_PATH}"

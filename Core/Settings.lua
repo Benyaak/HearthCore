@@ -3,6 +3,7 @@ local moduleCategories = {}
 local corePanelBuilt = false
 local moduleListAnchor = nil
 local moduleListCheckboxes = {}
+local slashHandlers = {}
 local widgetCounter = 0
 
 local function NextWidgetName(prefix)
@@ -411,6 +412,23 @@ function HearthCore:OpenSettings(moduleName)
     end
 end
 
+function HearthCore:RegisterSlashCommand(subcommand, description, handler)
+    if type(subcommand) ~= "string" or subcommand == "" or type(handler) ~= "function" then
+        return
+    end
+    slashHandlers[strlower(subcommand)] = {
+        description = description or "",
+        handler = handler,
+    }
+end
+
+function HearthCore:UnregisterSlashCommand(subcommand)
+    if type(subcommand) ~= "string" or subcommand == "" then
+        return
+    end
+    slashHandlers[strlower(subcommand)] = nil
+end
+
 function HearthCore_OnAddonCompartmentClick()
     HearthCore:OpenSettings()
 end
@@ -487,9 +505,19 @@ SlashCmdList["HEARTHCORE"] = function(msg)
         else
             HearthCore:Print("Minimap module is not loaded.")
         end
+    elseif slashHandlers[cmd] then
+        HearthCore:SafeCall(slashHandlers[cmd].handler, arg)
     else
+        local extras = {}
+        for sub in pairs(slashHandlers) do
+            tinsert(extras, sub)
+        end
+        table.sort(extras)
         local help = "Commands: /hc | /hc bis [level] | /hc status | /hc debug | /hc icons"
         help = help .. " | /hc enable <module> | /hc disable <module> | /hc reset <module>"
+        for _, sub in ipairs(extras) do
+            help = help .. " | /hc " .. sub
+        end
         HearthCore:Print(help)
     end
 end
