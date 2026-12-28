@@ -5,7 +5,7 @@ ns.Features = Features
 
 local wheelHooked = {}
 local scrollBottomButtons = {}
-local originalAddMessage = {}
+local addMessageHooked = {}
 local editBoxHooked = {}
 local savedEditBoxPoints = {}
 local historyRestored = false
@@ -41,23 +41,6 @@ local CLASS_COLOR_CHAT_TYPES = {
     "YELL",
 }
 
-local CHANNEL_REPLACEMENTS = {
-    { "%[(%d+)%.%s*General.-%]", "[%1.Gen]" },
-    { "%[(%d+)%.%s*Trade.-%]", "[%1.T]" },
-    { "%[(%d+)%.%s*LocalDefense.-%]", "[%1.LD]" },
-    { "%[(%d+)%.%s*LookingForGroup.-%]", "[%1.LFG]" },
-    { "%[(%d+)%.%s*Services.-%]", "[%1.Svc]" },
-    { "%[Guild%]", "[G]" },
-    { "%[Officer%]", "[O]" },
-    { "%[Party Leader%]", "[PL]" },
-    { "%[Party%]", "[P]" },
-    { "%[Raid Leader%]", "[RL]" },
-    { "%[Raid Warning%]", "[RW]" },
-    { "%[Raid%]", "[R]" },
-    { "%[Instance Leader%]", "[IL]" },
-    { "%[Instance%]", "[I]" },
-}
-
 local function UpdateScrollBottomButton(chatFrame)
     local btn = scrollBottomButtons[chatFrame]
     if not btn then
@@ -90,40 +73,16 @@ local function EnsureScrollBottomButton(chatFrame)
     return btn
 end
 
-local function ShortenChannelNames(text)
-    if type(text) ~= "string" then
-        return text
-    end
-    local result = text
-    for _, rule in ipairs(CHANNEL_REPLACEMENTS) do
-        result = string.gsub(result, rule[1], rule[2], 1)
-    end
-    return result
-end
-
-local function EnsureAddMessageWrapper(chatFrame)
-    if originalAddMessage[chatFrame] then
-        return
-    end
-    local orig = chatFrame.AddMessage
-    if type(orig) ~= "function" then
-        return
-    end
-    originalAddMessage[chatFrame] = orig
-    chatFrame.AddMessage = function(self, text, r, g, b, id, ...)
-        local mod = ns.module
-        if mod and mod.enabled and mod.db and mod.db.shortChannels and HearthCore:IsAccessibleString(text) then
-            text = ShortenChannelNames(text)
-        end
-        orig(self, text, r, g, b, id, ...)
-        UpdateScrollBottomButton(self)
-    end
-end
-
 local function ApplyScrollSupport(chatFrame, enabled)
+    if not enabled then
+        UpdateScrollBottomButton(chatFrame)
+        return
+    end
     EnsureScrollBottomButton(chatFrame)
-    if enabled then
-        chatFrame:EnableMouseWheel(true)
+    chatFrame:EnableMouseWheel(true)
+    if not addMessageHooked[chatFrame] and type(chatFrame.AddMessage) == "function" then
+        addMessageHooked[chatFrame] = true
+        hooksecurefunc(chatFrame, "AddMessage", UpdateScrollBottomButton)
     end
     if not wheelHooked[chatFrame] then
         wheelHooked[chatFrame] = true
@@ -346,7 +305,6 @@ function Features:ApplyAll(enabled)
     for i = 1, total do
         local cf = _G["ChatFrame" .. i]
         if cf and cf ~= COMBATLOG then
-            EnsureAddMessageWrapper(cf)
             ApplyScrollSupport(cf, enabled and db.improvedScroll)
             ApplyEditBoxTweaks(cf, db, enabled)
             cf:SetClampedToScreen(not (enabled and db.unclampChat))

@@ -23,7 +23,7 @@ All modules live in one package and can be toggled individually in-game from the
 - **Clickable URLs:** Converts `http://`, `https://`, and `www.` links into clickable copy popups (taint-free)
 - **Improved Scroll:** `Shift+Scroll` for fast scrolling, `Ctrl+Scroll` for top/bottom, plus a Scroll-to-Bottom indicator
 - **Edit Box Tweaks:** Move cursor with Left/Right arrows without holding `Alt`, optional top-of-frame edit box, persistent sent message history (last 30 lines)
-- **Clean Formatting:** Shortened channel prefixes (`[Trade]` -> `[T]`, `[Guild]` -> `[G]`, `[LookingForGroup]` -> `[LFG]`, etc.) and class-colored player names
+- **Class Colors:** Enables class-colored player names across standard chat channels
 - **Keyword Alerts:** Highlights configurable keywords in chat with an optional throttled notification sound
 - **Unclamp & Fade:** Drag chat frames to screen edges and optionally disable text fading
 
@@ -42,6 +42,14 @@ All modules live in one package and can be toggled individually in-game from the
 - Automatically caches bank contents when you open your bank (stored per character in `HearthCoreDB`)
 - Configurable include toggles for every data category plus optional full item hyperlink strings
 - Open with `/hc export`, `/hc export json`, `/hc export hc1`, or the **Character Export** settings panel
+
+### `HearthCore_Loot` (Loot Tracker)
+- Tracks both **Group Loot** (`START_LOOT_ROLL` + `CHAT_MSG_LOOT` Need/Greed/Disenchant/Pass/Auto-Pass/rolls/winners) and **Master Loot** (announced items + manual `/roll` in `CHAT_MSG_SYSTEM` + automatic award detection)
+- **Compact Live Monitor:** Draggable floating overlay that auto-shows when a roll starts, auto-hides after resolution (configurable), can be toggled open at any time even with no active rolls, and includes a scrollable roll history (`All` / `Live` toggle) with full breakdown tooltips on hover
+- **Full Loot Tracker Window:** Native Blizzard 2-pane window with **All** / **Group Loot** / **Master Loot** tabs, search by item or player, active-only filter, tie warnings, duplicate-roll audit tooltips, irregular `/roll` range flagging, manual Master Loot roll start, and copyable plain-text roll summaries
+- **Master Loot Roll Conventions:** Ranks standard `1-100` rolls as **MS**, badges lower-cap rolls (e.g. `/roll 99` or `/roll 50`) as **OS**, and flags irregular ranges (e.g. `50-100`, `1-1000`) in red
+- **Persistent History:** Saved in `HearthCoreDB.modules["Loot"].history` (`WTF/Account/<AccountName>/SavedVariables/HearthCore.lua`), capped at a configurable limit (default `100` items)
+- **Optional Chat Integration:** Leaves Blizzard's default roll messages untouched by default; opt-in settings for a concise 1-line local roll summary with clickable `[Details]` link and hiding individual Group Loot choice/roll spam
 
 #### Web App Decoder (`HC1:<base64>`)
 
@@ -66,7 +74,7 @@ Top-level JSON keys (optional sections are omitted when unchecked in settings):
 {
   "schemaVersion": 1,
   "format": "hearthcore",
-  "addonVersion": "0.3.0",
+  "addonVersion": "0.4.0",
   "exportedAt": 1735300000,
   "client": { "version": "...", "build": "...", "interface": 16001, "locale": "enUS", "region": "EU" },
   "character": { "name": "...", "realm": "...", "normalizedRealm": "...", "guid": "...", "faction": "...", "race": "...", "raceFile": "...", "class": "...", "classFile": "...", "level": 60, "sex": 2, "money": 0, "guild": null, "zone": "...", "subZone": "...", "itemLevel": null },
@@ -90,6 +98,7 @@ Top-level JSON keys (optional sections are omitted when unchecked in settings):
    - `HearthCore_BiS/`
    - `HearthCore_BiS_Data/`
    - `HearthCore_Export/`
+   - `HearthCore_Loot/`
 3. Restart or `/reload` the game.
 
 ## Slash Commands
@@ -101,6 +110,11 @@ Top-level JSON keys (optional sections are omitted when unchecked in settings):
 - `/hc debug` — Toggle debug logging
 - `/hc reset <module>` — Reset a module's settings (e.g. `/hc reset Minimap`)
 - `/hc export [hc1|json]` — Open the Character Export popup for the HearthCore web app
+- `/hc loot`, `/hcloot`, or `/hcrolls` — Open the Loot Tracker window
+- `/hc loot mini` — Toggle the compact Live + History Loot Monitor
+- `/hc loot roll [item]` — Start tracking a manual Master Loot roll
+- `/hc loot test` — Load sample Group Loot and Master Loot rolls (including tie, OS, duplicate, and irregular range)
+- `/hc loot clear` — Clear saved loot roll history
 
 ## Local Development Build
 

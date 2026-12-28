@@ -12,6 +12,7 @@ move-folders:
   HearthCore/HearthCore_BiS: HearthCore_BiS
   HearthCore/HearthCore_BiS_Data: HearthCore_BiS_Data
   HearthCore/HearthCore_Export: HearthCore_Export
+  HearthCore/HearthCore_Loot: HearthCore_Loot
 
 ignore:
   - .github

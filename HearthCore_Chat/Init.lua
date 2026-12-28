@@ -7,7 +7,6 @@ local DEFAULTS = {
     arrowKeysWithoutAlt = true,
     editBoxOnTop = false,
     persistHistory = true,
-    shortChannels = true,
     classColors = true,
     unclampChat = true,
     disableFade = false,
@@ -111,19 +110,6 @@ function mod:BuildSettings(panel, ui)
         end,
         function(val)
             mod.db.persistHistory = val
-            RefreshAll()
-        end
-    )
-
-    ui.CreateCheckbox(
-        panel,
-        "Shorten Channel Names",
-        "Compacts channel prefixes like [Trade] -> [T], [Guild] -> [G], [LookingForGroup] -> [LFG].",
-        function()
-            return mod.db.shortChannels
-        end,
-        function(val)
-            mod.db.shortChannels = val
             RefreshAll()
         end
     )

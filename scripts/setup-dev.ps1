@@ -110,6 +110,10 @@ $Junctions = @(
     @{
         Name   = "HearthCore_Export"
         Target = (Join-Path $RepoRoot "HearthCore_Export")
+    },
+    @{
+        Name   = "HearthCore_Loot"
+        Target = (Join-Path $RepoRoot "HearthCore_Loot")
     }
 )
 

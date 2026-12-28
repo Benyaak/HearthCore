@@ -1,0 +1,13 @@
+## Interface: 16001
+## Title: |cffE87A30HearthCore|r - Loot
+## Notes: Track Group Loot and Master Loot rolls with a live compact monitor and persistent roll history.
+## Author: Benyaak
+## Version: 0.4.0
+## Dependencies: HearthCore
+## X-Part-Of: HearthCore
+
+Parser.lua
+Tracker.lua
+MiniFrame.lua
+UI.lua
+Init.lua
