@@ -17,7 +17,7 @@ TOC_TARGETS = [
     ("HearthCore_Loot/HearthCore_Loot.toc", False),
 ]
 
-REQUIRED_HEADERS = ("Interface", "Title", "Notes", "Author", "Version")
+REQUIRED_HEADERS = ("Interface", "Title", "Notes", "Author", "Version", "IconTexture")
 
 
 def validate_toc(rel_path: str, is_root: bool) -> list[str]:
