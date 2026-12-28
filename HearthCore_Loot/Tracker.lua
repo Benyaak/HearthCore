@@ -864,8 +864,8 @@ function Tracker:OnGroupChatMessage(event, msg, sender)
     if not self:IsMasterOrOfficer(senderShort, event) then
         return
     end
-    local isMasterOrRW = (event == "CHAT_MSG_RAID_WARNING")
-        or (state.masterLooter ~= nil and senderShort == state.masterLooter)
+    local isMaster = state.masterLooter ~= nil and senderShort == state.masterLooter
+    local isMasterOrRW = (event == "CHAT_MSG_RAID_WARNING") or isMaster
     local ann = Parser:ParseMasterLootAnnouncement(msg, isMasterOrRW)
     if not ann then
         return
@@ -1348,12 +1348,9 @@ function Tracker:GetInlinePreview(session)
     local first = rows[1]
     if first and first.choice ~= "undecided" then
         local rollStr = first.roll and (" " .. tostring(first.roll)) or ""
-        return string.format(
-            "%s: %s%s",
-            self:GetChoiceLabel(first.choice),
-            self:FormatPlayerName(first.player, first.classFile),
-            rollStr
-        )
+        local label = self:GetChoiceLabel(first.choice)
+        local who = self:FormatPlayerName(first.player, first.classFile)
+        return string.format("%s: %s%s", label, who, rollStr)
     end
     return "|cff999999Waiting for rolls...|r"
 end
@@ -1415,7 +1412,10 @@ function Tracker:FormatChatSummary(session)
         return ""
     end
     local itemText = session.itemLink
-        or (self:GetQualityColorHex(session.itemQuality) .. "[" .. tostring(session.itemName or "Item") .. "]|r")
+    if not itemText then
+        local qHex = self:GetQualityColorHex(session.itemQuality)
+        itemText = qHex .. "[" .. tostring(session.itemName or "Item") .. "]|r"
+    end
     local outcome
     if session.status == "passed" then
         outcome = "All passed"

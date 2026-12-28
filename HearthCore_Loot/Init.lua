@@ -167,9 +167,8 @@ local function HandleSlash(msg)
         ns.Tracker:ClearHistory()
         HearthCore:Print("Cleared loot roll history.")
     else
-        HearthCore:Print(
-            "Loot commands: /hc loot | /hc loot mini | /hc loot roll [item] | /hc loot test | /hc loot clear"
-        )
+        local usage = "Loot commands: /hc loot | /hc loot mini | /hc loot roll [item] | /hc loot test | /hc loot clear"
+        HearthCore:Print(usage)
     end
 end
 
@@ -358,27 +357,19 @@ function mod:BuildSettings(panel, ui)
         end
     )
 
+    local authLabel = "ML Announcements: " .. (AUTHORITY_LABELS[mod.db.mlAuthority] or "ML / Leaders / Assists")
     local authBtn
-    authBtn = ui.CreateButton(
-        panel,
-        "ML Announcements: " .. (AUTHORITY_LABELS[mod.db.mlAuthority] or "ML / Leaders / Assists"),
-        280,
-        function()
-            mod.db.mlAuthority = CycleValue(AUTHORITY_ORDER, mod.db.mlAuthority)
-            authBtn:SetText("ML Announcements: " .. (AUTHORITY_LABELS[mod.db.mlAuthority] or ""))
-        end
-    )
+    authBtn = ui.CreateButton(panel, authLabel, 280, function()
+        mod.db.mlAuthority = CycleValue(AUTHORITY_ORDER, mod.db.mlAuthority)
+        authBtn:SetText("ML Announcements: " .. (AUTHORITY_LABELS[mod.db.mlAuthority] or ""))
+    end)
 
+    local unlinkedLabel = "Unlinked /roll: " .. (UNLINKED_LABELS[mod.db.trackUnlinkedRolls] or "Master Loot Only")
     local unlinkedBtn
-    unlinkedBtn = ui.CreateButton(
-        panel,
-        "Unlinked /roll: " .. (UNLINKED_LABELS[mod.db.trackUnlinkedRolls] or "Master Loot Only"),
-        280,
-        function()
-            mod.db.trackUnlinkedRolls = CycleValue(UNLINKED_ORDER, mod.db.trackUnlinkedRolls)
-            unlinkedBtn:SetText("Unlinked /roll: " .. (UNLINKED_LABELS[mod.db.trackUnlinkedRolls] or ""))
-        end
-    )
+    unlinkedBtn = ui.CreateButton(panel, unlinkedLabel, 280, function()
+        mod.db.trackUnlinkedRolls = CycleValue(UNLINKED_ORDER, mod.db.trackUnlinkedRolls)
+        unlinkedBtn:SetText("Unlinked /roll: " .. (UNLINKED_LABELS[mod.db.trackUnlinkedRolls] or ""))
+    end)
 
     ui.CreateSpacer(panel, 6)
     ui.CreateHeader(panel, "Chat Output")

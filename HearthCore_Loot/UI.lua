@@ -545,30 +545,15 @@ local function CreateRollRow(parent, index)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(ns.Tracker:FormatPlayerName(r.player, r.classFile), 1, 1, 1)
         local primaryTime = ns.Tracker:FormatClock(r.at, true)
-        GameTooltip:AddDoubleLine(
-            string.format("First roll: %d (%d-%d)", r.roll, r.min or 1, r.max or 100),
-            primaryTime,
-            0.2,
-            1,
-            0.4,
-            0.75,
-            0.75,
-            0.75
-        )
+        local firstLabel = string.format("First roll: %d (%d-%d)", r.roll, r.min or 1, r.max or 100)
+        GameTooltip:AddDoubleLine(firstLabel, primaryTime, 0.2, 1, 0.4, 0.75, 0.75, 0.75)
         if r.duplicates and #r.duplicates > 0 then
             GameTooltip:AddLine(" ")
             GameTooltip:AddLine("Ignored duplicate rolls:", 1, 0.6, 0)
             for _, d in ipairs(r.duplicates) do
-                GameTooltip:AddDoubleLine(
-                    string.format("  %d (%d-%d)", d.roll, d.min or 1, d.max or 100),
-                    ns.Tracker:FormatClock(d.at, true),
-                    0.85,
-                    0.85,
-                    0.85,
-                    0.65,
-                    0.65,
-                    0.65
-                )
+                local dupLabel = string.format("  %d (%d-%d)", d.roll, d.min or 1, d.max or 100)
+                local dupTime = ns.Tracker:FormatClock(d.at, true)
+                GameTooltip:AddDoubleLine(dupLabel, dupTime, 0.85, 0.85, 0.85, 0.65, 0.65, 0.65)
             end
         end
         GameTooltip:Show()
@@ -895,9 +880,8 @@ local function EnsureMainFrame()
     detailEmpty:SetWidth(360)
     detailEmpty:SetJustifyH("CENTER")
     detailEmpty:SetWordWrap(true)
-    detailEmpty:SetText(
-        "Select a loot roll on the left to inspect all rolls.\nUse /hc loot test to generate sample rolls."
-    )
+    local emptyMsg = "Select a loot roll on the left to inspect all rolls.\nUse /hc loot test to generate sample rolls."
+    detailEmpty:SetText(emptyMsg)
     f.detailEmpty = detailEmpty
 
     f.rollRows = {}
@@ -960,9 +944,14 @@ local function RenderDetailPane(f, session)
 
     local modeStr = (session.mode == "master") and "Master Loot" or "Group Loot"
     local timeStr = Tracker:FormatClock(session.startedAt, true)
-    f.detailMeta:SetText(
-        string.format("%s  |  %s  |  %s  |  %s", modeStr, session.zone or "Unknown", timeStr, session.character or "")
+    local metaLine = string.format(
+        "%s  |  %s  |  %s  |  %s",
+        modeStr,
+        session.zone or "Unknown",
+        timeStr,
+        session.character or ""
     )
+    f.detailMeta:SetText(metaLine)
 
     if session.mode == "master" then
         f.mlActionBtn:Show()
@@ -998,20 +987,16 @@ local function RenderDetailPane(f, session)
         if session.mode == "master" and meta.highestRoller then
             local w0 = session.winners[1]
             if w0 and w0.player ~= meta.highestRoller then
-                text = text
-                    .. string.format(
-                        "   |cffcccccc(Highest: %s %d)|r",
-                        Tracker:FormatPlayerName(meta.highestRoller),
-                        meta.highestRoll or 0
-                    )
+                local highestName = Tracker:FormatPlayerName(meta.highestRoller)
+                local suffix = string.format("   |cffcccccc(Highest: %s %d)|r", highestName, meta.highestRoll or 0)
+                text = text .. suffix
             end
         end
         f.bannerText:SetText(text)
     elseif session.mode == "master" and #meta.tiedNames > 1 then
         f.bannerBg:SetColorTexture(0.55, 0.28, 0.05, 0.75)
-        f.bannerText:SetText(
-            string.format("|cffffbb33TIE at %d:|r %s", meta.topRoll or 0, table.concat(meta.tiedNames, ", "))
-        )
+        local tieMsg = string.format("|cffffbb33TIE at %d:|r %s", meta.topRoll or 0, table.concat(meta.tiedNames, ", "))
+        f.bannerText:SetText(tieMsg)
     elseif session.status == "active" then
         f.bannerBg:SetColorTexture(0.08, 0.35, 0.14, 0.6)
         f.bannerText:SetText("|cff33ff66Rolling in progress...|r  " .. Tracker:GetTallyText(session))
@@ -1150,10 +1135,11 @@ function UI:Refresh()
     end
 
     if count == 0 then
-        mainFrame.itemEmpty:SetText(
-            #allHistory == 0 and "No loot rolls saved yet.\nUse /hc loot test to load samples."
-                or "No rolls match your current filters."
-        )
+        if #allHistory == 0 then
+            mainFrame.itemEmpty:SetText("No loot rolls saved yet.\nUse /hc loot test to load samples.")
+        else
+            mainFrame.itemEmpty:SetText("No rolls match your current filters.")
+        end
         mainFrame.itemEmpty:Show()
     else
         mainFrame.itemEmpty:Hide()

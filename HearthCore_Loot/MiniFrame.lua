@@ -78,16 +78,8 @@ local function ShowCardTooltip(self)
     GameTooltip:AddLine(" ")
     local modeLabel = (session.mode == "master") and "Master Loot" or "Group Loot"
     local timeStr = Tracker:FormatClock(session.startedAt, true)
-    GameTooltip:AddDoubleLine(
-        "|cffE87A30" .. modeLabel .. "|r",
-        (session.zone or "") .. (timeStr ~= "" and ("  " .. timeStr) or ""),
-        1,
-        0.82,
-        0,
-        0.75,
-        0.75,
-        0.75
-    )
+    local zoneTime = (session.zone or "") .. (timeStr ~= "" and ("  " .. timeStr) or "")
+    GameTooltip:AddDoubleLine("|cffE87A30" .. modeLabel .. "|r", zoneTime, 1, 0.82, 0, 0.75, 0.75, 0.75)
 
     if session.note then
         GameTooltip:AddLine("Note: " .. session.note, 0.9, 0.85, 0.65, true)
@@ -95,12 +87,8 @@ local function ShowCardTooltip(self)
 
     local rows, meta = Tracker:GetSortedRolls(session)
     if #meta.tiedNames > 1 then
-        GameTooltip:AddLine(
-            string.format("TIE at %d: %s", meta.topRoll or 0, table.concat(meta.tiedNames, ", ")),
-            1,
-            0.55,
-            0
-        )
+        local tieMsg = string.format("TIE at %d: %s", meta.topRoll or 0, table.concat(meta.tiedNames, ", "))
+        GameTooltip:AddLine(tieMsg, 1, 0.55, 0)
     end
 
     local shown = 0
@@ -125,9 +113,10 @@ local function ShowCardTooltip(self)
             else
                 tag = string.format("|cff33ff66#%d|r", row.rank or 0)
             end
-            local dup = (row.duplicates and #row.duplicates > 0)
-                and string.format(" |cffff9900(+%d)|r", #row.duplicates)
-                or ""
+            local dup = ""
+            if row.duplicates and #row.duplicates > 0 then
+                dup = string.format(" |cffff9900(+%d)|r", #row.duplicates)
+            end
             local winTag = row.isWinner and " |cffFFD100[AWARD]|r" or ""
             GameTooltip:AddDoubleLine(tag .. " " .. nameText .. dup .. winTag, tostring(row.roll), 1, 1, 1, 1, 1, 1)
         end
