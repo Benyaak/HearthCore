@@ -2,7 +2,7 @@
 ## Title: |cffE87A30HearthCore|r - BiS Data
 ## Notes: Pre-compiled World of Warcraft: Forever item and source database for HearthCore BiS (Load-on-Demand).
 ## Author: Benyaak
-## Version: 0.4.2
+## Version: 0.4.3
 ## IconTexture: Interface\Icons\INV_Misc_Rune_01
 ## Dependencies: HearthCore
 ## LoadOnDemand: 1

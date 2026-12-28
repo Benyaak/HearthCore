@@ -16,7 +16,7 @@ All modules live in one package and can be toggled individually in-game from the
 - Left-click toggles the icon drawer; Right-click opens Minimap settings
 - **Shift + Right-Click** any icon inside the drawer to exclude it and return it to the minimap
 - Configurable columns, icon size, spacing, auto-hide on outside click / icon click, and custom exclusion list
-- Combat-safe: defers frame reparenting until out of combat
+- Combat-safe: drawer can be toggled during combat while deferring new button scans until out of combat
 
 ### `HearthCore_Chat` (Chat Utilities)
 - **Copy Chat:** Subtle top-right button on chat frames to copy clean, unformatted text
@@ -75,7 +75,7 @@ Top-level JSON keys (optional sections are omitted when unchecked in settings):
 {
   "schemaVersion": 1,
   "format": "hearthcore",
-  "addonVersion": "0.4.2",
+  "addonVersion": "0.4.3",
   "exportedAt": 1735300000,
   "client": { "version": "...", "build": "...", "interface": 16001, "locale": "enUS", "region": "EU" },
   "character": { "name": "...", "realm": "...", "normalizedRealm": "...", "guid": "...", "faction": "...", "race": "...", "raceFile": "...", "class": "...", "classFile": "...", "level": 60, "sex": 2, "money": 0, "guild": null, "zone": "...", "subZone": "...", "itemLevel": null },

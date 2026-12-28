@@ -1,5 +1,9 @@
 package-as: HearthCore
 
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
 externals:
   Libs/LibStub: https://repos.wowace.com/wow/libstub/tags/1.0
   Libs/CallbackHandler-1.0: https://repos.wowace.com/wow/callbackhandler/trunk/CallbackHandler-1.0
@@ -23,5 +27,6 @@ ignore:
   - dist
   - .cache
   - README.md
+  - CHANGELOG.md
 
 enable-nolib-creation: no

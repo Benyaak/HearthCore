@@ -155,7 +155,7 @@ end
 
 function Drawer:Layout()
     local mod = ns.module
-    if not mod or not mod.enabled or InCombatLockdown() then
+    if not mod or not mod.enabled then
         return
     end
 
@@ -187,6 +187,7 @@ function Drawer:Layout()
 
     local baseStrata = f:GetFrameStrata()
     local baseLevel = f:GetFrameLevel() + 2
+    local inCombat = InCombatLockdown()
 
     for index, btn in ipairs(buttons) do
         local col = (index - 1) % cols
@@ -194,42 +195,45 @@ function Drawer:Layout()
         local x = padX + col * (iconSize + spacing)
         local y = -(padTop + row * (iconSize + spacing))
 
-        if btn.SetFixedFrameStrata then
-            btn:SetFixedFrameStrata(false)
+        if not (inCombat and btn.IsProtected and btn:IsProtected()) then
+            if btn.SetFixedFrameStrata then
+                btn:SetFixedFrameStrata(false)
+            end
+            if btn.SetFixedFrameLevel then
+                btn:SetFixedFrameLevel(false)
+            end
+            if btn:GetParent() ~= f then
+                btn:SetParent(f)
+            end
+            btn:ClearAllPoints()
+            btn:SetPoint("TOPLEFT", f, "TOPLEFT", x, y)
+            btn:SetFrameStrata(baseStrata)
+            btn:SetFrameLevel(baseLevel)
+            btn:SetScale(1)
+            btn:SetSize(iconSize, iconSize)
+            if btn.showOnMouseover then
+                btn.showOnMouseover = false
+            end
+            if btn.fadeOut and btn.fadeOut.Stop then
+                btn.fadeOut:Stop()
+            end
+            if btn.SetAlpha then
+                btn:SetAlpha(1)
+            end
+            btn:Show()
         end
-        if btn.SetFixedFrameLevel then
-            btn:SetFixedFrameLevel(false)
-        end
-        btn:SetParent(f)
-        btn:ClearAllPoints()
-        btn:SetPoint("TOPLEFT", f, "TOPLEFT", x, y)
-        btn:SetFrameStrata(baseStrata)
-        btn:SetFrameLevel(baseLevel)
-        btn:SetScale(1)
-        btn:SetSize(iconSize, iconSize)
-        if btn.showOnMouseover then
-            btn.showOnMouseover = false
-        end
-        if btn.fadeOut and btn.fadeOut.Stop then
-            btn.fadeOut:Stop()
-        end
-        if btn.SetAlpha then
-            btn:SetAlpha(1)
-        end
-        btn:Show()
     end
 end
 
 function Drawer:Show()
-    if InCombatLockdown() then
-        HearthCore:Print("Cannot open minimap drawer during combat.")
+    local mod = ns.module
+    if not mod or not mod.enabled then
         return
     end
     ns.Collector:Scan()
     local f = EnsureDrawerFrame()
-    AnchorDrawer(f)
-    f:Show()
     self:Layout()
+    f:Show()
 end
 
 function Drawer:Hide()

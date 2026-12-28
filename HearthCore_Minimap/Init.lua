@@ -3,6 +3,7 @@ local _, ns = ...
 local DEFAULTS = {
     minimap = {
         hide = false,
+        minimapPos = 180,
     },
     columns = 5,
     iconSize = 32,
@@ -72,9 +73,13 @@ end
 function mod:OnEnable()
     EnsureMinimapButton()
     local ldbIcon = LibStub and LibStub("LibDBIcon-1.0", true)
-    if ldbIcon and ldbIcon.Show then
+    if ldbIcon then
         mod.db.minimap.hide = false
-        ldbIcon:Show("HearthCore")
+        if ldbIcon.Refresh then
+            ldbIcon:Refresh("HearthCore", mod.db.minimap)
+        elseif ldbIcon.Show then
+            ldbIcon:Show("HearthCore")
+        end
     end
 
     HearthCore:RegisterEvent(self, "PLAYER_REGEN_ENABLED", function()
