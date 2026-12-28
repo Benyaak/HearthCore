@@ -317,7 +317,7 @@ local function EnsureMiniFrame()
         PromoteToManual()
         local db = ns.module and ns.module.db
         if db then
-            db.miniShowHistory = not (db.miniShowHistory ~= false)
+            db.miniShowHistory = db.miniShowHistory == false
         end
         UpdateHistoryToggleButton(f)
         MiniFrame:Refresh()

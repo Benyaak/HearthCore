@@ -262,9 +262,10 @@ function Tracker:UpdateGroupState()
     if InRaid() then
         local total = GetMemberCount()
         for i = 1, total do
-            local name, rank, _, _, _, fileName
+            local name, rank, fileName
             if GetRaidRosterInfo then
-                name, rank, _, _, _, fileName = GetRaidRosterInfo(i)
+                local rName, rRank, _, _, _, rFile = GetRaidRosterInfo(i)
+                name, rank, fileName = rName, rRank, rFile
             end
             if HearthCore:IsAccessibleString(name) and name ~= "" then
                 local short = Parser:ShortName(name)
@@ -1415,7 +1416,7 @@ function Tracker:FormatChatSummary(session)
     end
     local itemText = session.itemLink
         or (self:GetQualityColorHex(session.itemQuality) .. "[" .. tostring(session.itemName or "Item") .. "]|r")
-    local outcome = ""
+    local outcome
     if session.status == "passed" then
         outcome = "All passed"
     elseif session.winners and session.winners[1] then

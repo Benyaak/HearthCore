@@ -961,7 +961,7 @@ local function RenderDetailPane(f, session)
     local modeStr = (session.mode == "master") and "Master Loot" or "Group Loot"
     local timeStr = Tracker:FormatClock(session.startedAt, true)
     f.detailMeta:SetText(
-        string.format("%s  •  %s  •  %s  •  %s", modeStr, session.zone or "Unknown", timeStr, session.character or "")
+        string.format("%s  |  %s  |  %s  |  %s", modeStr, session.zone or "Unknown", timeStr, session.character or "")
     )
 
     if session.mode == "master" then
@@ -1017,7 +1017,7 @@ local function RenderDetailPane(f, session)
         f.bannerText:SetText("|cff33ff66Rolling in progress...|r  " .. Tracker:GetTallyText(session))
     elseif session.status == "pending" then
         f.bannerBg:SetColorTexture(0.40, 0.32, 0.08, 0.6)
-        f.bannerText:SetText("|cffffcc33Rolls closed — awaiting item award.|r")
+        f.bannerText:SetText("|cffffcc33Rolls closed - awaiting item award.|r")
     else
         f.bannerBg:SetColorTexture(0.22, 0.22, 0.22, 0.55)
         f.bannerText:SetText("|cff999999Session expired without a recorded winner.|r")
