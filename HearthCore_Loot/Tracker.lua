@@ -799,19 +799,21 @@ function Tracker:OnLootChatMessage(msg)
     session.rolls = session.rolls or {}
 
     if parsed.kind == "choice" then
-        local entry = session.rolls[parsed.player] or {
-            player = parsed.player,
-            classFile = self:GetPlayerClass(parsed.player),
-        }
+        local entry = session.rolls[parsed.player]
+            or {
+                player = parsed.player,
+                classFile = self:GetPlayerClass(parsed.player),
+            }
         entry.choice = parsed.choice
         entry.at = now
         session.rolls[parsed.player] = entry
         NotifyListeners("session_updated", session)
     elseif parsed.kind == "roll" then
-        local entry = session.rolls[parsed.player] or {
-            player = parsed.player,
-            classFile = self:GetPlayerClass(parsed.player),
-        }
+        local entry = session.rolls[parsed.player]
+            or {
+                player = parsed.player,
+                classFile = self:GetPlayerClass(parsed.player),
+            }
         entry.choice = parsed.choice or entry.choice
         entry.roll = parsed.roll
         entry.at = now
