@@ -8,7 +8,7 @@ local function GetAddonVersion()
         version = GetAddOnMetadata(ADDON_NAME, "Version")
     end
     if not version or version == "" or string.sub(version, 1, 1) == "@" then
-        return "0.4.0-dev"
+        return "0.4.1-dev"
     end
     return version
 end
@@ -132,4 +132,54 @@ function HearthCore:RemoveMessageEventFilter(event, filter)
     if ChatFrame_RemoveMessageEventFilter then
         return ChatFrame_RemoveMessageEventFilter(event, filter)
     end
+end
+
+local CLICK_COMBO_MODIFIERS = {
+    ALT = { ctrl = false, shift = false, alt = true, label = "Alt" },
+    CTRL = { ctrl = true, shift = false, alt = false, label = "Ctrl" },
+    SHIFT = { ctrl = false, shift = true, alt = false, label = "Shift" },
+    ["CTRL-ALT"] = { ctrl = true, shift = false, alt = true, label = "Ctrl + Alt" },
+    ["SHIFT-ALT"] = { ctrl = false, shift = true, alt = true, label = "Shift + Alt" },
+    ["CTRL-SHIFT"] = { ctrl = true, shift = true, alt = false, label = "Ctrl + Shift" },
+    ["CTRL-SHIFT-ALT"] = { ctrl = true, shift = true, alt = true, label = "Ctrl + Shift + Alt" },
+}
+
+local CLICK_COMBO_BUTTONS = {
+    LeftButton = { suffix = "1", label = "Left-Click" },
+    RightButton = { suffix = "2", label = "Right-Click" },
+    MiddleButton = { suffix = "3", label = "Middle-Click" },
+    Button4 = { suffix = "4", label = "Mouse 4" },
+    Button5 = { suffix = "5", label = "Mouse 5" },
+}
+
+function HearthCore:ParseClickCombo(combo)
+    if type(combo) ~= "string" then
+        return nil
+    end
+    local modKey, button = string.match(combo, "^(.+)%-([^%-]+)$")
+    local modSpec = modKey and CLICK_COMBO_MODIFIERS[modKey]
+    local btnSpec = button and CLICK_COMBO_BUTTONS[button]
+    if not modSpec or not btnSpec then
+        return nil
+    end
+    return modKey, button, btnSpec.suffix, modSpec, btnSpec
+end
+
+function HearthCore:FormatClickCombo(combo)
+    local _, _, _, modSpec, btnSpec = self:ParseClickCombo(combo)
+    if not modSpec or not btnSpec then
+        return "Unbound"
+    end
+    return modSpec.label .. " + " .. btnSpec.label
+end
+
+function HearthCore:IsClickComboModifierDown(combo)
+    local _, _, _, modSpec = self:ParseClickCombo(combo)
+    if not modSpec then
+        return false
+    end
+    local ctrl = IsControlKeyDown() and true or false
+    local shift = IsShiftKeyDown() and true or false
+    local alt = IsAltKeyDown() and true or false
+    return ctrl == modSpec.ctrl and shift == modSpec.shift and alt == modSpec.alt
 end

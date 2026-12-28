@@ -255,6 +255,192 @@ function UI.CreateButton(panel, label, width, onClickFn)
     return btn
 end
 
+local MOD_KEY_GROUPS = {
+    LCTRL = "ctrl",
+    RCTRL = "ctrl",
+    LSHIFT = "shift",
+    RSHIFT = "shift",
+    LALT = "alt",
+    RALT = "alt",
+}
+
+function UI.CreateClickComboPicker(panel, label, tooltip, getFn, setFn, defaultVal)
+    local content = panel.content
+    local title = content:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    title:SetPoint("TOPLEFT", content, "TOPLEFT", 18, panel.yOffset)
+    title:SetText(label)
+    panel.yOffset = panel.yOffset - 18
+
+    local btn = CreateFrame("Button", NextWidgetName("HearthCoreComboBtn_"), content, "UIPanelButtonTemplate")
+    btn:SetPoint("TOPLEFT", content, "TOPLEFT", 20, panel.yOffset)
+    btn:SetSize(210, 24)
+    btn:RegisterForClicks("AnyUp")
+
+    local resetBtn = CreateFrame("Button", NextWidgetName("HearthCoreBtn_"), content, "UIPanelButtonTemplate")
+    resetBtn:SetPoint("LEFT", btn, "RIGHT", 8, 0)
+    resetBtn:SetSize(64, 24)
+    resetBtn:SetText("Reset")
+
+    local hint = content:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+    hint:SetPoint("LEFT", resetBtn, "RIGHT", 8, 0)
+    hint:SetWidth(220)
+    hint:SetJustifyH("LEFT")
+    hint:SetText("Click to change")
+
+    local capturing = false
+
+    local function FormatComboButtonText(combo)
+        return "|cffE87A30" .. HearthCore:FormatClickCombo(combo) .. "|r"
+    end
+
+    local function SetCaptureState(active)
+        capturing = active
+        btn:EnableKeyboard(active)
+        if btn.SetPropagateKeyboardInput and not InCombatLockdown() then
+            btn:SetPropagateKeyboardInput(not active)
+        end
+    end
+
+    local function GetHeldModifiers(downKey, upKey)
+        local ctrl = IsControlKeyDown() and true or false
+        local shift = IsShiftKeyDown() and true or false
+        local alt = IsAltKeyDown() and true or false
+        local downGroup = downKey and MOD_KEY_GROUPS[downKey]
+        local upGroup = upKey and MOD_KEY_GROUPS[upKey]
+        if downGroup == "ctrl" then
+            ctrl = true
+        elseif downGroup == "shift" then
+            shift = true
+        elseif downGroup == "alt" then
+            alt = true
+        end
+        if upGroup == "ctrl" then
+            ctrl = false
+        elseif upGroup == "shift" then
+            shift = false
+        elseif upGroup == "alt" then
+            alt = false
+        end
+        return ctrl, shift, alt
+    end
+
+    local function UpdatePreview(downKey, upKey)
+        local ctrl, shift, alt = GetHeldModifiers(downKey, upKey)
+        local labels = {}
+        if ctrl then
+            tinsert(labels, "Ctrl")
+        end
+        if shift then
+            tinsert(labels, "Shift")
+        end
+        if alt then
+            tinsert(labels, "Alt")
+        end
+        if #labels > 0 then
+            btn:SetText("|cffFFD100" .. table.concat(labels, " + ") .. " + Click...|r")
+        else
+            btn:SetText("|cffFFD100Hold modifier + Click...|r")
+        end
+    end
+
+    local function StopCapture(hintText)
+        SetCaptureState(false)
+        btn:SetText(FormatComboButtonText(getFn()))
+        hint:SetText(hintText or "Click to change")
+    end
+
+    btn:SetText(FormatComboButtonText(getFn()))
+
+    btn:SetScript("OnClick", function(_, mouseButton)
+        if not capturing then
+            if mouseButton ~= "LeftButton" then
+                return
+            end
+            SetCaptureState(true)
+            btn:SetText("|cffFFD100Hold modifier + Click...|r")
+            hint:SetText("|cffFFD100Press Esc to cancel|r")
+            return
+        end
+        local parts = {}
+        if IsControlKeyDown() then
+            tinsert(parts, "CTRL")
+        end
+        if IsShiftKeyDown() then
+            tinsert(parts, "SHIFT")
+        end
+        if IsAltKeyDown() then
+            tinsert(parts, "ALT")
+        end
+        if #parts == 0 then
+            hint:SetText("|cffff6666Hold Alt, Ctrl, or Shift + click|r")
+            return
+        end
+        local combo = table.concat(parts, "-") .. "-" .. tostring(mouseButton)
+        if HearthCore:ParseClickCombo(combo) then
+            setFn(combo)
+            StopCapture("|cff33ff33Saved!|r")
+        else
+            hint:SetText("|cffff6666Unsupported mouse button|r")
+        end
+    end)
+
+    btn:SetScript("OnKeyDown", function(_, key)
+        if not capturing then
+            return
+        end
+        if key == "ESCAPE" then
+            StopCapture("Cancelled")
+        elseif MOD_KEY_GROUPS[key] then
+            UpdatePreview(key, nil)
+        end
+    end)
+
+    btn:SetScript("OnKeyUp", function(_, key)
+        if not capturing then
+            return
+        end
+        if MOD_KEY_GROUPS[key] then
+            UpdatePreview(nil, key)
+        end
+    end)
+
+    btn:SetScript("OnHide", function()
+        if capturing then
+            StopCapture("Click to change")
+        end
+    end)
+
+    if tooltip and tooltip ~= "" then
+        btn:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(label, 1, 1, 1)
+            GameTooltip:AddLine(tooltip, nil, nil, nil, true)
+            GameTooltip:Show()
+        end)
+        btn:SetScript("OnLeave", function()
+            GameTooltip:Hide()
+        end)
+    end
+
+    resetBtn:SetScript("OnClick", function()
+        local val = defaultVal or "ALT-LeftButton"
+        setFn(val)
+        StopCapture("Reset to default")
+    end)
+
+    btn.RefreshValue = function()
+        StopCapture("Click to change")
+    end
+    if panel.refreshers then
+        tinsert(panel.refreshers, function()
+            btn:RefreshValue()
+        end)
+    end
+
+    panel.yOffset = panel.yOffset - 32
+    return btn
+end
+
 local function RegisterCategory(panel, displayName, isRoot)
     if Settings and Settings.RegisterCanvasLayoutCategory then
         if isRoot then

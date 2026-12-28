@@ -2,11 +2,12 @@
 ## Title: |cffE87A30HearthCore|r - Chat
 ## Notes: Lightweight chat utilities: copy chat, clickable URLs, scroll tweaks, keyword alerts, and more.
 ## Author: Benyaak
-## Version: 0.4.0
+## Version: 0.4.1
 ## Dependencies: HearthCore
 ## X-Part-Of: HearthCore
 
 Copy.lua
 Links.lua
 Features.lua
+Target.lua
 Init.lua

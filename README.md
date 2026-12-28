@@ -25,6 +25,7 @@ All modules live in one package and can be toggled individually in-game from the
 - **Edit Box Tweaks:** Move cursor with Left/Right arrows without holding `Alt`, optional top-of-frame edit box, persistent sent message history (last 30 lines)
 - **Class Colors:** Enables class-colored player names across standard chat channels
 - **Keyword Alerts:** Highlights configurable keywords in chat with an optional throttled notification sound
+- **Click-to-Target Player:** Hold a configurable modifier + mouse button combination (default `Alt + Left-Click`) on any player name in chat to target them securely out of combat
 - **Unclamp & Fade:** Drag chat frames to screen edges and optionally disable text fading
 
 ### `HearthCore_BiS` + `HearthCore_BiS_Data` (Best in Slot)
@@ -74,7 +75,7 @@ Top-level JSON keys (optional sections are omitted when unchecked in settings):
 {
   "schemaVersion": 1,
   "format": "hearthcore",
-  "addonVersion": "0.4.0",
+  "addonVersion": "0.4.1",
   "exportedAt": 1735300000,
   "client": { "version": "...", "build": "...", "interface": 16001, "locale": "enUS", "region": "EU" },
   "character": { "name": "...", "realm": "...", "normalizedRealm": "...", "guid": "...", "faction": "...", "race": "...", "raceFile": "...", "class": "...", "classFile": "...", "level": 60, "sex": 2, "money": 0, "guild": null, "zone": "...", "subZone": "...", "itemLevel": null },

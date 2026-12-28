@@ -13,6 +13,8 @@ local DEFAULTS = {
     keywords = "",
     keywordSound = true,
     sentHistory = {},
+    clickToTarget = true,
+    clickToTargetCombo = "ALT-LeftButton",
 }
 
 local mod = {}
@@ -25,6 +27,7 @@ local function RefreshAll()
     ns.Copy:Apply(mod.db.copyChat)
     ns.Links:Apply(mod.db.clickableUrls)
     ns.Features:ApplyAll(true)
+    ns.Target:Apply(mod.db.clickToTarget)
 end
 
 function mod:OnEnable()
@@ -35,6 +38,7 @@ function mod:OnDisable()
     ns.Copy:Apply(false)
     ns.Links:Apply(false)
     ns.Features:ApplyAll(false)
+    ns.Target:Apply(false)
 end
 
 function mod:BuildSettings(panel, ui)
@@ -171,6 +175,34 @@ function mod:BuildSettings(panel, ui)
         function(val)
             mod.db.keywordSound = val
         end
+    )
+
+    ui.CreateSpacer(panel, 6)
+    ui.CreateCheckbox(
+        panel,
+        "Click-to-Target Player in Chat",
+        "Hold the configured modifier combination and click a player's name in chat to target them (out of combat).",
+        function()
+            return mod.db.clickToTarget
+        end,
+        function(val)
+            mod.db.clickToTarget = val
+            RefreshAll()
+        end
+    )
+
+    ui.CreateClickComboPicker(
+        panel,
+        "Target Player Combination",
+        "Click the button, then hold Alt, Ctrl, and/or Shift and click a mouse button to bind.",
+        function()
+            return mod.db.clickToTargetCombo
+        end,
+        function(val)
+            mod.db.clickToTargetCombo = val
+            RefreshAll()
+        end,
+        DEFAULTS.clickToTargetCombo
     )
 end
 
