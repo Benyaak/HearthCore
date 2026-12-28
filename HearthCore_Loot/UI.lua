@@ -944,13 +944,9 @@ local function RenderDetailPane(f, session)
 
     local modeStr = (session.mode == "master") and "Master Loot" or "Group Loot"
     local timeStr = Tracker:FormatClock(session.startedAt, true)
-    local metaLine = string.format(
-        "%s  |  %s  |  %s  |  %s",
-        modeStr,
-        session.zone or "Unknown",
-        timeStr,
-        session.character or ""
-    )
+    local zoneStr = session.zone or "Unknown"
+    local charStr = session.character or ""
+    local metaLine = string.format("%s  |  %s  |  %s  |  %s", modeStr, zoneStr, timeStr, charStr)
     f.detailMeta:SetText(metaLine)
 
     if session.mode == "master" then
