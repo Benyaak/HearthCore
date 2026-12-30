@@ -2,7 +2,7 @@
 ## Title: |cffE87A30HearthCore|r - Quality of Life
 ## Notes: General conveniences including an account-wide notepad.
 ## Author: Benyaak
-## Version: 0.5.0
+## Version: 0.5.1
 ## IconTexture: Interface\Icons\INV_Misc_Note_01
 ## Dependencies: HearthCore
 ## X-Part-Of: HearthCore

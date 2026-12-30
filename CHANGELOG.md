@@ -2,6 +2,11 @@
 
 All notable user-facing changes to **HearthCore** are documented in this file.
 
+## [0.5.1] - 2026-12-30
+
+### Changed
+- **AddOns list** now shows distinct icons for BiS, BiS Data, Chat, Export, Loot and Minimap so you can identify each module at a glance.
+
 ## [0.5.0] - 2026-12-30
 
 ### Added

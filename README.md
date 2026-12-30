@@ -83,7 +83,7 @@ Top-level JSON keys (optional sections are omitted when unchecked in settings):
 {
   "schemaVersion": 1,
   "format": "hearthcore",
-  "addonVersion": "0.5.0",
+  "addonVersion": "0.5.1",
   "exportedAt": 1735300000,
   "client": { "version": "...", "build": "...", "interface": 16001, "locale": "enUS", "region": "EU" },
   "character": { "name": "...", "realm": "...", "normalizedRealm": "...", "guid": "...", "faction": "...", "race": "...", "raceFile": "...", "class": "...", "classFile": "...", "level": 60, "sex": 2, "money": 0, "guild": null, "zone": "...", "subZone": "...", "itemLevel": null },
