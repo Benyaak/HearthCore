@@ -11,8 +11,10 @@ move-folders:
   HearthCore/HearthCore_BiS_Data: HearthCore_BiS_Data
   HearthCore/HearthCore_Export: HearthCore_Export
   HearthCore/HearthCore_Loot: HearthCore_Loot
+  HearthCore/HearthCore_QoL: HearthCore_QoL
 
 ignore:
+  - AGENTS.md
   - .github
   - .styluaignore
   - .luacheckrc

@@ -13,6 +13,7 @@ exclude_files = {
 globals = {
     "HearthCore",
     "HearthCoreDB",
+    "HearthCoreNotes",
     "HearthCoreBiSData",
     "HearthCore_OnAddonCompartmentClick",
     "SLASH_HEARTHCORE1",

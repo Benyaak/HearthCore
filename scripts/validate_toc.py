@@ -18,6 +18,7 @@ TOC_TARGETS = [
     ("HearthCore_BiS_Data/HearthCore_BiS_Data.toc", False),
     ("HearthCore_Export/HearthCore_Export.toc", False),
     ("HearthCore_Loot/HearthCore_Loot.toc", False),
+    ("HearthCore_QoL/HearthCore_QoL.toc", False),
 ]
 
 REQUIRED_HEADERS = ("Interface", "Title", "Notes", "Author", "Version", "IconTexture")

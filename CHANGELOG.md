@@ -2,6 +2,13 @@
 
 All notable user-facing changes to **HearthCore** are documented in this file.
 
+## [0.5.0] - 2026-12-30
+
+### Added
+- **Quality of Life** introduces account-wide Notes. Open `/hc notes` or choose **Open Notes** in the module settings. Create and rename notes, edit them side by side with the list, and confirm before deleting. Changes save automatically.
+- **Search and pins** let you filter notes by title or content and keep pinned notes first, even in search results.
+- **Item links** can be inserted by Shift-clicking an item while editing a note. Choose **Read** to hover over links for tooltips or click to inspect an item.
+
 ## [0.4.4] - 2026-12-30
 
 ### Changed

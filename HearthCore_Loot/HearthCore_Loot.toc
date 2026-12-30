@@ -2,7 +2,7 @@
 ## Title: |cffE87A30HearthCore|r - Loot
 ## Notes: Track Group Loot and Master Loot rolls with a live compact monitor and persistent roll history.
 ## Author: Benyaak
-## Version: 0.4.4
+## Version: 0.5.0
 ## IconTexture: Interface\Icons\INV_Misc_Rune_01
 ## Dependencies: HearthCore
 ## X-Part-Of: HearthCore

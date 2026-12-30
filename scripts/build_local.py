@@ -1,4 +1,4 @@
-"""Build the seven addon folders from the validated manifests."""
+"""Build the addon folders from the validated manifests."""
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 

@@ -44,6 +44,14 @@ All modules live in one package and can be toggled individually in-game from the
 - Configurable include toggles for every data category plus optional full item hyperlink strings
 - Open with `/hc export`, `/hc export json`, `/hc export hc1`, or the **Character Export** settings panel
 
+### `HearthCore_QoL` (Quality of Life)
+- Open **Notes** with `/hc notes` or from **Quality of Life** settings. Choose **+ New Note**, enter a title, then press Enter to write. Select a title on the left to edit or delete that note. Deletion requires confirmation.
+- All characters on the account share the notes and the last selection. Existing single-note text appears under **My Notes**.
+- Type above the list to filter by title or content. Press Escape in the search field to clear the filter.
+- Use **Pin** beside the title to keep a note above unpinned notes, including in search results. **Unpin** restores its original position.
+- Click in the note body and Shift-click an item in your bags to insert its link. Choose **Read** to hover over links for tooltips or click to inspect items. **Edit** returns to the editor.
+- Edits update automatically. WoW writes them to `SavedVariables/HearthCore_QoL.lua` on logout or UI reload. Resetting QoL settings preserves your notes.
+
 ### `HearthCore_Loot` (Loot Tracker)
 - Tracks both **Group Loot** (`START_LOOT_ROLL` + `CHAT_MSG_LOOT` Need/Greed/Disenchant/Pass/Auto-Pass/rolls/winners) and **Master Loot** (announced items + manual `/roll` in `CHAT_MSG_SYSTEM` + automatic award detection)
 - **Compact Live Monitor:** Draggable floating overlay that auto-shows when a roll starts, auto-hides after resolution (configurable), can be toggled open at any time even with no active rolls, and includes a scrollable roll history (`All` / `Live` toggle) with full breakdown tooltips on hover
@@ -75,7 +83,7 @@ Top-level JSON keys (optional sections are omitted when unchecked in settings):
 {
   "schemaVersion": 1,
   "format": "hearthcore",
-  "addonVersion": "0.4.4",
+  "addonVersion": "0.5.0",
   "exportedAt": 1735300000,
   "client": { "version": "...", "build": "...", "interface": 16001, "locale": "enUS", "region": "EU" },
   "character": { "name": "...", "realm": "...", "normalizedRealm": "...", "guid": "...", "faction": "...", "race": "...", "raceFile": "...", "class": "...", "classFile": "...", "level": 60, "sex": 2, "money": 0, "guild": null, "zone": "...", "subZone": "...", "itemLevel": null },
@@ -100,6 +108,7 @@ Top-level JSON keys (optional sections are omitted when unchecked in settings):
    - `HearthCore_BiS_Data/`
    - `HearthCore_Export/`
    - `HearthCore_Loot/`
+   - `HearthCore_QoL/`
 3. Restart or `/reload` the game.
 
 ## Slash Commands
@@ -111,6 +120,7 @@ Top-level JSON keys (optional sections are omitted when unchecked in settings):
 - `/hc debug` — Toggle debug logging
 - `/hc reset <module>` — Reset a module's settings (e.g. `/hc reset Minimap`)
 - `/hc export [hc1|json]` — Open the Character Export popup for the HearthCore web app
+- `/hc notes` — Toggle your account-wide notepad
 - `/hc loot`, `/hcloot`, or `/hcrolls` — Open the Loot Tracker window
 - `/hc loot mini` — Toggle the compact Live + History Loot Monitor
 - `/hc loot roll [item]` — Start tracking a manual Master Loot roll
