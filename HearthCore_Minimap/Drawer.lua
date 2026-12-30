@@ -230,9 +230,10 @@ function Drawer:Show()
     if not mod or not mod.enabled then
         return
     end
-    ns.Collector:Scan()
     local f = EnsureDrawerFrame()
-    self:Layout()
+    if not ns.Collector:Scan() then
+        self:Layout()
+    end
     f:Show()
 end
 

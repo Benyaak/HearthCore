@@ -95,7 +95,10 @@ function HearthCore:EnableModule(name)
     end
     mod.enabled = true
     if type(mod.OnEnable) == "function" then
-        self:SafeCall(mod.OnEnable, mod)
+        if not self:SafeCall(mod.OnEnable, mod) then
+            self:DisableModule(name)
+            return false
+        end
     end
     self:Debug("Enabled module:", name)
     return true

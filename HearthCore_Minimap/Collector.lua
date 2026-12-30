@@ -8,6 +8,7 @@ local collectedOrder = {}
 local savedStates = {}
 local hookedButtons = {}
 local pendingRefresh = false
+local scanScheduled = false
 local ldbCallbackRegistered = false
 
 local GEOMETRY_METHODS = {
@@ -224,6 +225,7 @@ local function InstallGeometryFallbacks(button)
     end
 
     local origRaw = {}
+    btnState.wrappers = {}
     for _, methodName in ipairs(GEOMETRY_METHODS) do
         local origFn = button[methodName]
         if type(origFn) == "function" then
@@ -275,6 +277,7 @@ local function InstallGeometryFallbacks(button)
                     return bottom + height
                 end
             end
+            btnState.wrappers[methodName] = button[methodName]
         end
     end
 
@@ -287,7 +290,9 @@ local function RestoreGeometryFallbacks(button, btnState)
         return
     end
     for _, methodName in ipairs(GEOMETRY_METHODS) do
-        button[methodName] = btnState.origRawMethods and btnState.origRawMethods[methodName] or nil
+        if btnState.wrappers[methodName] and button[methodName] == btnState.wrappers[methodName] then
+            button[methodName] = btnState.origRawMethods[methodName]
+        end
     end
     btnState.origRawMethods = nil
     btnState.geometryWrapped = nil
@@ -513,7 +518,12 @@ function Collector:Scan()
             ldbCallbackRegistered = true
             ldbIcon.RegisterCallback(Collector, "LibDBIcon_IconCreated", function(_, _, ldbName)
                 if ldbName ~= "HearthCore" and ns.module and ns.module.enabled then
+                    if scanScheduled then
+                        return
+                    end
+                    scanScheduled = true
                     C_Timer.After(0.1, function()
+                        scanScheduled = false
                         Collector:Scan()
                     end)
                 end
@@ -537,10 +547,15 @@ function Collector:Scan()
         ns.Drawer:Layout()
     end
     HearthCore:Debug("Minimap scan complete. Collected:", #collectedOrder)
+    return true
 end
 
 function Collector:RestoreAll()
     if InCombatLockdown() then
+        HearthCore:RegisterEvent(self, "PLAYER_REGEN_ENABLED", function()
+            HearthCore:UnregisterEvent(Collector, "PLAYER_REGEN_ENABLED")
+            Collector:FlushPending()
+        end)
         pendingRefresh = true
         return
     end

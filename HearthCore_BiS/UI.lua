@@ -60,19 +60,22 @@ local function GetItemNameAndIcon(itemId, fallbackName, fallbackIcon)
     elseif not icon and GetItemIcon then
         icon = GetItemIcon(itemId)
     end
-    return name or fallbackName or ("Item #" .. tostring(itemId)), icon or fallbackIcon or 134400
+    return name or fallbackName or ("Item #" .. tostring(itemId)), icon or fallbackIcon or 134400, name ~= nil
 end
 
-local function RequestItemDataAsync(itemId, onLoaded)
-    if not itemId then
+local pendingItems = {}
+local function RequestItemDataAsync(itemId)
+    if not itemId or pendingItems[itemId] then
         return
     end
     if Item and Item.CreateFromItemID then
         local ok, obj = pcall(Item.CreateFromItemID, Item, itemId)
         if ok and obj and obj.ContinueOnItemLoad then
+            pendingItems[itemId] = true
             obj:ContinueOnItemLoad(function()
-                if onLoaded then
-                    onLoaded()
+                pendingItems[itemId] = nil
+                if mainFrame and mainFrame:IsShown() then
+                    UI:UpdateLoadedItem(itemId)
                 end
             end)
             return
@@ -792,6 +795,27 @@ function UI:SyncFilterControls()
     end
 end
 
+function UI:UpdateLoadedItem(id)
+    for key, row in pairs(mainFrame.slotRows) do
+        local res = state.results[key]
+        local top = res and res.candidates[1]
+        if top and top.item.id == id and not res.coveredByTwoHand then
+            local name, icon = GetItemNameAndIcon(id, top.item.n, res.slot.icon)
+            row.icon:SetTexture(icon)
+            row.itemLabel:SetText(ns.Engine:GetQualityColor(top.item.q) .. name .. "|r")
+        end
+    end
+    for _, row in ipairs(mainFrame.candidateRows) do
+        local e = row.entry
+        if e and e.item.id == id then
+            local name, icon = GetItemNameAndIcon(id, e.item.n)
+            row.icon:SetTexture(icon)
+            local tag = e.isEquipped and "  |cff33ff33[Equipped]|r" or e.inBags and "  |cff4fc3f7[In Bags]|r" or ""
+            row.nameText:SetText(ns.Engine:GetQualityColor(e.item.q) .. name .. "|r" .. tag)
+        end
+    end
+end
+
 function UI:RenderSlotList()
     if not mainFrame or not state.results then
         return
@@ -810,7 +834,7 @@ function UI:RenderSlotList()
                 row.badge:SetText("|cff8888882H|r")
             elseif top then
                 local item = top.item
-                local name, iconTex = GetItemNameAndIcon(item.id, item.n, slotInfo.icon)
+                local name, iconTex, ready = GetItemNameAndIcon(item.id, item.n, slotInfo.icon)
                 row.icon:SetTexture(iconTex)
                 local rgb = QUALITY_RGB[item.q or 1] or QUALITY_RGB[1]
                 row.border:SetVertexColor(rgb[1], rgb[2], rgb[3], 0.9)
@@ -826,17 +850,9 @@ function UI:RenderSlotList()
                     row.badge:SetText("")
                 end
 
-                if not ((C_Item and C_Item.GetItemInfo or GetItemInfo)(item.id)) then
-                    local capturedRow = row
-                    local capturedItem = item
+                if not ready then
                     RequestItemDataAsync(item.id, function()
-                        if capturedRow and mainFrame and mainFrame:IsShown() then
-                            local loadedName, loadedIcon =
-                                GetItemNameAndIcon(capturedItem.id, capturedItem.n, slotInfo.icon)
-                            capturedRow.icon:SetTexture(loadedIcon)
-                            local qColor = ns.Engine:GetQualityColor(capturedItem.q)
-                            capturedRow.itemLabel:SetText(qColor .. loadedName .. "|r")
-                        end
+                        UI:UpdateLoadedItem(item.id)
                     end)
                 end
             else
@@ -849,7 +865,7 @@ function UI:RenderSlotList()
     end
 end
 
-function UI:RenderCandidateList()
+function UI:RenderCandidateList(preserveScroll)
     if not mainFrame or not state.results then
         return
     end
@@ -903,7 +919,7 @@ function UI:RenderCandidateList()
             local rankColor = (idx == 1) and "|cffffd100" or "|cffcccccc"
             row.rankText:SetText(rankColor .. "#" .. tostring(idx) .. "|r")
 
-            local name, iconTex = GetItemNameAndIcon(item.id, item.n, res.slot.icon)
+            local name, iconTex, ready = GetItemNameAndIcon(item.id, item.n, res.slot.icon)
             row.icon:SetTexture(iconTex)
             local rgb = QUALITY_RGB[item.q or 1] or QUALITY_RGB[1]
             row.border:SetVertexColor(rgb[1], rgb[2], rgb[3], 0.95)
@@ -923,6 +939,9 @@ function UI:RenderCandidateList()
             }
             if item.dps and item.dps > 0 then
                 tinsert(metaParts, string.format("%.1f DPS (%.2fs)", item.dps, item.spd or 0))
+            end
+            if item.pr then
+                tinsert(metaParts, "Requires " .. (HearthCoreBiSData.professions[item.pr] or "profession"))
             end
             if item.fx then
                 tinsert(metaParts, "|cff66dd66" .. item.fx .. "|r")
@@ -945,20 +964,8 @@ function UI:RenderCandidateList()
                 row.deltaText:SetText(string.format("|cffaaaaaa%.0f%% BiS|r", entry.pctOfBest))
             end
 
-            if not ((C_Item and C_Item.GetItemInfo or GetItemInfo)(item.id)) then
-                local capturedRow = row
-                local capturedItem = item
-                local capturedStatus = statusTag
-                RequestItemDataAsync(item.id, function()
-                    if capturedRow and capturedRow.entry and capturedRow.entry.item.id == capturedItem.id then
-                        local loadedName, loadedIcon =
-                            GetItemNameAndIcon(capturedItem.id, capturedItem.n, res.slot.icon)
-                        capturedRow.icon:SetTexture(loadedIcon)
-                        capturedRow.nameText:SetText(
-                            ns.Engine:GetQualityColor(capturedItem.q) .. loadedName .. "|r" .. capturedStatus
-                        )
-                    end
-                end)
+            if not ready then
+                RequestItemDataAsync(item.id)
             end
 
             row:Show()
@@ -969,11 +976,19 @@ function UI:RenderCandidateList()
     end
 
     mainFrame.itemContent:SetHeight(math.max(340, count * ITEM_ROW_HEIGHT + 12))
-    if mainFrame.itemScroll and mainFrame.itemScroll.SetVerticalScroll then
+    if not preserveScroll and mainFrame.itemScroll and mainFrame.itemScroll.SetVerticalScroll then
         mainFrame.itemScroll:SetVerticalScroll(0)
     end
 end
 
+function UI:RefreshInventory()
+    if not self:IsShown() or not state.results then
+        return
+    end
+    ns.Engine:RefreshOwned(state.results, state.params)
+    self:RenderSlotList()
+    self:RenderCandidateList(true)
+end
 function UI:Recalculate()
     if not mainFrame then
         return
@@ -1031,7 +1046,7 @@ function UI:Recalculate()
         mainFrame.weightsBtn:SetText(state.isCustomWeights and "|cffffd100Stat Weights*|r" or "Stat Weights")
     end
 
-    state.results = ns.Engine:CalculateAll({
+    state.params = {
         classToken = ctx.classToken,
         specKey = spec.key,
         raceToken = ctx.raceToken,
@@ -1042,7 +1057,8 @@ function UI:Recalculate()
         limit = MAX_VISIBLE_CANDIDATES,
         weightProfile = weightProfile,
         db = db,
-    })
+    }
+    state.results = ns.Engine:CalculateAll(state.params)
 
     if HearthCoreBiSData and HearthCoreBiSData.meta then
         local m = HearthCoreBiSData.meta
@@ -1102,7 +1118,7 @@ function UI:IsShown()
     return mainFrame and mainFrame:IsShown() or false
 end
 
-function UI:Show()
+function UI:Show(level)
     local mod = ns.module
     if not mod or not mod.enabled then
         HearthCore:Print("Best in Slot module is disabled. Enable it in /hc.")
@@ -1116,6 +1132,9 @@ function UI:Show()
     end
     if not state.level then
         state.level = ctx.level
+    end
+    if level then
+        state.level = math.max(1, math.min(60, math.floor(level)))
     end
     f:Show()
     self:Recalculate()

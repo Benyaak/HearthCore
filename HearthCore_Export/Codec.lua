@@ -120,7 +120,7 @@ function Codec:EncodeBase64(data)
         return ""
     end
     local len = #data
-    local out = {}
+    local out, blocks = {}, {}
     local idx = 1
     while idx <= len do
         local b1, b2, b3 = string.byte(data, idx, idx + 2)
@@ -142,9 +142,14 @@ function Codec:EncodeBase64(data)
         else
             tinsert(out, "=")
         end
+        if #out == 4096 then
+            blocks[#blocks + 1] = table.concat(out)
+            wipe(out)
+        end
         idx = idx + 3
     end
-    return table.concat(out)
+    blocks[#blocks + 1] = table.concat(out)
+    return table.concat(blocks)
 end
 
 function Codec:BuildExportString(payload, rawJson)

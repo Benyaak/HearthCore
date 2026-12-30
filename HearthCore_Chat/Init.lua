@@ -6,13 +6,13 @@ local DEFAULTS = {
     improvedScroll = true,
     arrowKeysWithoutAlt = true,
     editBoxOnTop = false,
-    persistHistory = true,
+    persistHistory = false,
     classColors = true,
     unclampChat = true,
     disableFade = false,
     keywords = "",
     keywordSound = true,
-    sentHistory = {},
+    historyByCharacter = {},
     clickToTarget = true,
     clickToTargetCombo = "ALT-LeftButton",
 }
@@ -28,6 +28,13 @@ local function RefreshAll()
     ns.Links:Apply(mod.db.clickableUrls)
     ns.Features:ApplyAll(true)
     ns.Target:Apply(mod.db.clickToTarget)
+end
+
+function mod:OnInitialize()
+    if not self.db.historyVersion then
+        self.db.persistHistory = false
+        self.db.historyVersion = 2
+    end
 end
 
 function mod:OnEnable()
@@ -108,7 +115,7 @@ function mod:BuildSettings(panel, ui)
     ui.CreateCheckbox(
         panel,
         "Persist Sent Message History",
-        "Saves your last 30 sent chat messages across reloads and logins.",
+        "Locally saves up to 30 non-private chat lines per character. Commands and whispers are excluded.",
         function()
             return mod.db.persistHistory
         end,
@@ -118,6 +125,11 @@ function mod:BuildSettings(panel, ui)
         end
     )
 
+    ui.CreateButton(panel, "Clear Saved Chat (All)", 190, function()
+        mod.db.sentHistory = nil
+        mod.db.historyByCharacter = {}
+        HearthCore:Print("Cleared saved chat history for all characters.")
+    end)
     ui.CreateCheckbox(panel, "Class-Colored Player Names", "Enables class colors in standard chat channels.", function()
         return mod.db.classColors
     end, function(val)

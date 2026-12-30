@@ -5,6 +5,8 @@ local DEFAULTS = {
     includeEquipment = true,
     includeBags = true,
     includeBank = true,
+    cacheBank = true,
+    minimalProfile = false,
     includeProfessions = true,
     includeTalents = true,
     includeReputations = true,
@@ -20,7 +22,7 @@ ns.isBankOpen = false
 local bankScanPending = false
 
 local function ScheduleBankScan()
-    if bankScanPending or not ns.isBankOpen or not mod.enabled then
+    if not mod.db.cacheBank or bankScanPending or not ns.isBankOpen or not mod.enabled then
         return
     end
     bankScanPending = true
@@ -100,11 +102,42 @@ function mod:BuildSettings(panel, ui)
         mod.db.includeBags = val
     end)
 
-    ui.CreateCheckbox(panel, "Bank Inventory (Cached)", "Caches bank contents automatically when opened.", function()
-        return mod.db.includeBank
-    end, function(val)
-        mod.db.includeBank = val
-    end)
+    ui.CreateCheckbox(
+        panel,
+        "Save Bank Locally",
+        "Keep a bank snapshot per character when visiting the bank.",
+        function()
+            return mod.db.cacheBank
+        end,
+        function(val)
+            mod.db.cacheBank = val
+            if val then
+                ScheduleBankScan()
+            end
+        end
+    )
+    ui.CreateCheckbox(
+        panel,
+        "Minimal Character Profile",
+        "Only name and money in the profile. Other export categories keep their own settings.",
+        function()
+            return mod.db.minimalProfile
+        end,
+        function(val)
+            mod.db.minimalProfile = val
+        end
+    )
+    ui.CreateCheckbox(
+        panel,
+        "Bank Inventory (Cached)",
+        "Include the saved snapshot or live bank. Local saving is controlled separately.",
+        function()
+            return mod.db.includeBank
+        end,
+        function(val)
+            mod.db.includeBank = val
+        end
+    )
 
     ui.CreateCheckbox(panel, "Professions", "Include primary and secondary professions and skill ranks.", function()
         return mod.db.includeProfessions
@@ -149,6 +182,17 @@ function mod:BuildSettings(panel, ui)
     ui.CreateButton(panel, "Clear Cached Bank Data", 190, function()
         ns.Collector:ClearBankCache()
         HearthCore:Print("Cleared cached bank data for this character.")
+    end)
+    local confirmUntil
+    ui.CreateButton(panel, "Clear Bank (All Characters)", 220, function()
+        if confirmUntil and GetTime() < confirmUntil then
+            wipe(mod.db.bankCache)
+            confirmUntil = nil
+            HearthCore:Print("Cleared all saved bank snapshots.")
+        else
+            confirmUntil = GetTime() + 5
+            HearthCore:Print("Click again within 5 seconds to clear all saved bank snapshots.")
+        end
     end)
 end
 

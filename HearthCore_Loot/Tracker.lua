@@ -15,15 +15,6 @@ Tracker.QUALITY_RGB = {
     [6] = { 0.90, 0.80, 0.50 },
 }
 
-local QUALITY_NAMES = {
-    [0] = "Poor",
-    [1] = "Common",
-    [2] = "Uncommon",
-    [3] = "Rare",
-    [4] = "Epic",
-    [5] = "Legendary",
-}
-
 local CHOICE_RANK = {
     need = 1,
     de = 2,
@@ -68,10 +59,6 @@ local state = {
 
 local function GetDB()
     return ns.module and ns.module.db or nil
-end
-
-function Tracker:GetQualityName(quality)
-    return QUALITY_NAMES[quality or 1] or "Unknown"
 end
 
 function Tracker:GetQualityColorHex(quality)
@@ -132,7 +119,24 @@ function Tracker:RegisterListener(fn)
     end
 end
 
+local summaries = setmetatable({}, { __mode = "k" })
+local preview
+function Tracker:GetDisplayHistory()
+    return preview or self:GetHistory()
+end
+function Tracker:EndPreview()
+    preview = nil
+end
+function Tracker:InvalidateSummaries()
+    wipe(summaries)
+end
 local function NotifyListeners(reason, session)
+    if session then
+        summaries[session] = nil
+    end
+    if reason ~= "preview" and reason ~= "item_loaded" then
+        preview = nil
+    end
     for _, fn in ipairs(state.listeners) do
         HearthCore:SafeCall(fn, reason, session)
     end
@@ -205,11 +209,22 @@ local function GetMemberCount()
     return 0
 end
 
+local function UnitKey(unit)
+    if not UnitName then
+        return
+    end
+    local name, realm = UnitName(unit)
+    if HearthCore:IsAccessibleString(name) and HearthCore:IsAccessibleString(realm) and realm ~= "" then
+        return name .. "-" .. realm
+    end
+    return name
+end
+
 local function CacheUnit(unit, isLeader, isAssistant, mlName)
     if not unit then
         return nil
     end
-    local name = UnitName and UnitName(unit)
+    local name = UnitKey(unit)
     if not HearthCore:IsAccessibleString(name) or name == "" then
         return nil
     end
@@ -235,20 +250,32 @@ local function CacheUnit(unit, isLeader, isAssistant, mlName)
 end
 
 function Tracker:UpdateGroupState()
+    if state.grouped and not InGroup() then
+        for _, s in ipairs(self:GetHistory()) do
+            if (s.status == "active" or s.status == "pending") and not s.manual then
+                s.status = "expired"
+                s.groupSnapshot = nil
+                NotifyListeners("session_resolved", s)
+            end
+        end
+        wipe(state.recentAwards)
+    end
+    state.grouped = InGroup()
     wipe(state.rosterByName)
+    wipe(state.classCache)
 
     local method, partyID, raidID = QueryLootMethod()
     state.lootMethod = NormalizeLootMethod(method)
 
     local mlName = nil
     if raidID and raidID > 0 and UnitName then
-        local rawName = UnitName("raid" .. tostring(raidID))
+        local rawName = UnitKey("raid" .. tostring(raidID))
         if HearthCore:IsAccessibleString(rawName) and rawName ~= "" then
             mlName = Parser:ShortName(rawName)
         end
     elseif partyID ~= nil and UnitName then
         local unit = (partyID == 0) and "player" or ("party" .. tostring(partyID))
-        local rawName = UnitName(unit)
+        local rawName = UnitKey(unit)
         if HearthCore:IsAccessibleString(rawName) and rawName ~= "" then
             mlName = Parser:ShortName(rawName)
         end
@@ -358,7 +385,7 @@ function Tracker:GetSessionById(sessionId)
     if not sessionId then
         return nil
     end
-    for _, session in ipairs(self:GetHistory()) do
+    for _, session in ipairs(sessionId < 0 and self:GetDisplayHistory() or self:GetHistory()) do
         if session.id == sessionId then
             return session
         end
@@ -380,12 +407,13 @@ function Tracker:HasActiveSessions()
     return self:GetActiveCount() > 0
 end
 
-local function PruneHistory()
+function Tracker:PruneHistory()
     local db = GetDB()
     if not db then
         return
     end
-    local maxEntries = tonumber(db.maxHistory) or 100
+    local maxEntries = math.max(20, math.min(500, math.floor(tonumber(db.maxHistory) or 100)))
+    db.maxHistory = maxEntries
     local history = Tracker:GetHistory()
     while #history > maxEntries do
         tremove(history)
@@ -492,10 +520,41 @@ local function CurrentZone()
     return "Unknown"
 end
 
+local function CurrentCharacter()
+    return UnitName("player") .. "-" .. (GetNormalizedRealmName and GetNormalizedRealmName() or GetRealmName())
+end
+
+function Tracker:PrepareHistory()
+    local history = self:GetHistory()
+    local owner = CurrentCharacter()
+    for i = #history, 1, -1 do
+        local s = history[i]
+        if type(s) ~= "table" or s.isTest then
+            tremove(history, i)
+        elseif (s.status == "active" or s.status == "pending") and s.owner ~= owner then
+            s.status = "expired"
+            s.groupSnapshot = nil
+        end
+    end
+    self:InvalidateSummaries()
+    self:PruneHistory()
+    for _, s in ipairs(history) do
+        for _, entry in pairs(s.rolls or {}) do
+            local d = entry.duplicates
+            if d and #d > 5 then
+                entry.duplicateCount = entry.duplicateCount or #d
+                entry.duplicates = { unpack(d, #d - 4, #d) }
+            end
+        end
+    end
+end
+
 local function InsertSession(session)
+    session.owner = CurrentCharacter()
     local history = Tracker:GetHistory()
     tinsert(history, 1, session)
-    PruneHistory()
+    Tracker:PruneHistory()
+    Tracker:StartTicker()
     return session
 end
 
@@ -908,6 +967,9 @@ function Tracker:OnGroupChatMessage(event, msg, sender)
 end
 
 function Tracker:StartManualMasterRoll(inputText)
+    if not ns.module.enabled then
+        return
+    end
     local trimmed = strtrim(inputText or "")
     if trimmed == "" then
         return nil
@@ -965,7 +1027,7 @@ end
 
 function Tracker:CloseMasterRoll(sessionId)
     local s = self:GetSessionById(sessionId)
-    if not s or s.mode ~= "master" then
+    if not s or s.isTest or s.mode ~= "master" or (s.owner and s.owner ~= CurrentCharacter()) then
         return
     end
     s.status = (#(s.winners or {}) > 0) and "won" or "pending"
@@ -975,14 +1037,16 @@ end
 
 function Tracker:ReopenMasterRoll(sessionId)
     local s = self:GetSessionById(sessionId)
-    if not s or s.mode ~= "master" then
+    if not s or s.isTest or s.mode ~= "master" or (s.owner and s.owner ~= CurrentCharacter()) then
         return
     end
     ClosePreviousActiveMasterSessions()
     local db = GetDB()
     local timeout = db and tonumber(db.mlRollTimeout) or 60
+    s.owner = CurrentCharacter()
     s.status = "active"
     s.expiresAt = time() + timeout
+    self:StartTicker()
     NotifyListeners("session_started", s)
 end
 
@@ -1073,6 +1137,10 @@ function Tracker:OnSystemChatMessage(msg)
         }
     else
         existing.duplicates = existing.duplicates or {}
+        existing.duplicateCount = (existing.duplicateCount or #existing.duplicates) + 1
+        while #existing.duplicates >= 5 do
+            tremove(existing.duplicates, 1)
+        end
         tinsert(existing.duplicates, {
             roll = parsed.roll,
             min = parsed.min,
@@ -1084,6 +1152,15 @@ function Tracker:OnSystemChatMessage(msg)
 
     session.expiresAt = now + timeout
     NotifyListeners("session_updated", session)
+end
+
+local function HasTimers()
+    for _, s in ipairs(Tracker:GetHistory()) do
+        if s.status == "active" or s.status == "pending" then
+            return true
+        end
+    end
+    return false
 end
 
 local function CheckExpirations()
@@ -1107,10 +1184,13 @@ local function CheckExpirations()
             end
         end
     end
+    if not HasTimers() then
+        Tracker:StopTicker()
+    end
 end
 
 function Tracker:StartTicker()
-    if state.ticker or not (C_Timer and C_Timer.NewTicker) then
+    if state.ticker or not (C_Timer and C_Timer.NewTicker) or not HasTimers() then
         return
     end
     state.ticker = C_Timer.NewTicker(5, CheckExpirations)
@@ -1231,6 +1311,7 @@ function Tracker:GetSortedRolls(session)
                 min = entry.min or 1,
                 max = entry.max or 100,
                 duplicates = entry.duplicates,
+                duplicateCount = entry.duplicateCount,
                 isWinner = winnerSet[name] and true or false,
                 at = entry.at or 0,
             })
@@ -1282,8 +1363,7 @@ function Tracker:GetChoiceLabel(choice)
     return CHOICE_LABELS[choice] or "WAIT"
 end
 
-function Tracker:GetTallyText(session)
-    local _, meta = self:GetSortedRolls(session)
+local function FormatTally(session, meta)
     if session.mode == "group" then
         local parts = {}
         if meta.needCount > 0 then
@@ -1320,8 +1400,7 @@ function Tracker:GetTallyText(session)
     end
 end
 
-function Tracker:GetInlinePreview(session)
-    local rows, meta = self:GetSortedRolls(session)
+local function FormatPreview(self, session, rows, meta)
     if session.status == "passed" then
         return "|cff888888Everyone passed|r"
     end
@@ -1355,6 +1434,22 @@ function Tracker:GetInlinePreview(session)
         return string.format("%s: %s%s", label, who, rollStr)
     end
     return "|cff999999Waiting for rolls...|r"
+end
+
+function Tracker:GetSummary(session)
+    local result = summaries[session]
+    if not result then
+        local rows, meta = self:GetSortedRolls(session)
+        result = { tally = FormatTally(session, meta), preview = FormatPreview(self, session, rows, meta) }
+        summaries[session] = result
+    end
+    return result
+end
+function Tracker:GetTallyText(session)
+    return self:GetSummary(session).tally
+end
+function Tracker:GetInlinePreview(session)
+    return self:GetSummary(session).preview
 end
 
 function Tracker:FormatPlainSummary(session)
@@ -1401,7 +1496,9 @@ function Tracker:FormatPlainSummary(session)
             else
                 tag = string.format("#%d", r.rank or 0)
             end
-            local dupStr = (r.duplicates and #r.duplicates > 0) and string.format(" (+%d dup)", #r.duplicates) or ""
+            local dupStr = (r.duplicates and #r.duplicates > 0)
+                    and string.format(" (+%d dup)", r.duplicateCount or #r.duplicates)
+                or ""
             local winStr = r.isWinner and " [AWARDED]" or ""
             tinsert(lines, string.format("%s %s: %d%s%s%s", tag, r.player, r.roll, rangeStr, dupStr, winStr))
         end
@@ -1433,6 +1530,12 @@ function Tracker:FormatChatSummary(session)
 end
 
 function Tracker:ClearHistory()
+    if preview then
+        preview = nil
+        NotifyListeners("history_cleared")
+        return
+    end
+    self:StopTicker()
     local db = GetDB()
     if db then
         db.history = {}
@@ -1446,17 +1549,9 @@ function Tracker:RunTestSimulation()
     local _, playerClass = UnitClass("player")
     playerClass = playerClass or "WARRIOR"
 
-    state.classCache["Thrall"] = "SHAMAN"
-    state.classCache["Jaina"] = "MAGE"
-    state.classCache["Uther"] = "PALADIN"
-    state.classCache["Sylvanas"] = "HUNTER"
-    state.classCache["Varian"] = "WARRIOR"
-    state.classCache["Anduin"] = "PRIEST"
-    state.classCache["Valeera"] = "ROGUE"
-
     -- 1. Resolved Group Loot roll
     local glSession = {
-        id = AllocateSessionId(),
+        id = -1,
         mode = "group",
         status = "won",
         isTest = true,
@@ -1485,7 +1580,7 @@ function Tracker:RunTestSimulation()
 
     -- 2. Resolved Master Loot roll (awarded to non-highest example)
     local mlWon = {
-        id = AllocateSessionId(),
+        id = -2,
         mode = "master",
         status = "won",
         isTest = true,
@@ -1538,7 +1633,7 @@ function Tracker:RunTestSimulation()
 
     -- 3. Active Master Loot roll with tie, OS /roll 99, duplicate, and irregular roll
     local mlActive = {
-        id = AllocateSessionId(),
+        id = -3,
         mode = "master",
         status = "active",
         isTest = true,
@@ -1600,12 +1695,6 @@ function Tracker:RunTestSimulation()
         winners = {},
     }
 
-    InsertSession(glSession)
-    InsertSession(mlWon)
-    InsertSession(mlActive)
-    BackfillItemInfo(glSession)
-    BackfillItemInfo(mlWon)
-    BackfillItemInfo(mlActive)
-
-    NotifyListeners("session_started", mlActive)
+    preview = { mlActive, mlWon, glSession }
+    NotifyListeners("preview", mlActive)
 end

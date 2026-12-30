@@ -14,15 +14,20 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Validate TOC files and .pkgmeta
-        run: python3 scripts/validate_toc.py
+        run: |
+          python3 scripts/validate_toc.py
+          sudo apt-get update
+          sudo apt-get install -y lua5.1
+          lua5.1 scripts/test_runtime.lua
 
       - name: Package and publish addon
-        uses: BigWigsMods/packager@v2
+        uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2
         env:
           CF_API_KEY: ${{ secrets.CF_API_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

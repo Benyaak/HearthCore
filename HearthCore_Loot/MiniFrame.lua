@@ -115,7 +115,7 @@ local function ShowCardTooltip(self)
             end
             local dup = ""
             if row.duplicates and #row.duplicates > 0 then
-                dup = string.format(" |cffff9900(+%d)|r", #row.duplicates)
+                dup = string.format(" |cffff9900(+%d)|r", row.duplicateCount or #row.duplicates)
             end
             local winTag = row.isWinner and " |cffFFD100[AWARD]|r" or ""
             GameTooltip:AddDoubleLine(tag .. " " .. nameText .. dup .. winTag, tostring(row.roll), 1, 1, 1, 1, 1, 1)
@@ -362,10 +362,22 @@ local function EnsureMiniFrame()
     end
 
     f:Hide()
+    f:SetScript("OnHide", function()
+        MiniFrame:ReleaseRows()
+    end)
     miniFrame = f
     return f
 end
 
+function MiniFrame:ReleaseRows()
+    if not miniFrame then
+        return
+    end
+    for _, card in ipairs(miniFrame.cards) do
+        card.session, card.summary = nil, nil
+        card:Hide()
+    end
+end
 function MiniFrame:Refresh()
     if not miniFrame or not miniFrame:IsShown() then
         return
@@ -375,26 +387,27 @@ function MiniFrame:Refresh()
     local showHist = (not db) or (db.miniShowHistory ~= false)
     UpdateHistoryToggleButton(miniFrame)
 
-    local allHistory = Tracker:GetHistory()
-    local activeList = {}
-    local pastList = {}
+    local allHistory = Tracker:GetDisplayHistory()
+    local display = {}
+    local activeCount = 0
     for _, s in ipairs(allHistory) do
         if s.status == "active" then
-            tinsert(activeList, s)
-        elseif showHist then
-            tinsert(pastList, s)
+            activeCount = activeCount + 1
+            if #display < MAX_CARDS then
+                display[#display + 1] = s
+            end
         end
     end
-
-    local display = {}
-    for _, s in ipairs(activeList) do
-        tinsert(display, s)
+    if showHist or allHistory ~= Tracker:GetHistory() then
+        for _, s in ipairs(allHistory) do
+            if #display >= MAX_CARDS then
+                break
+            end
+            if s.status ~= "active" then
+                display[#display + 1] = s
+            end
+        end
     end
-    for _, s in ipairs(pastList) do
-        tinsert(display, s)
-    end
-
-    local activeCount = #activeList
     if activeCount > 0 then
         miniFrame.statusText:SetText(string.format("|cff33ff66%d live|r", activeCount))
     else
@@ -406,37 +419,42 @@ function MiniFrame:Refresh()
         local card = miniFrame.cards[i]
         if i <= count then
             local s = display[i]
-            card.session = s
-            local qRgb = Tracker.QUALITY_RGB[s.itemQuality or 1] or Tracker.QUALITY_RGB[1]
-            card.icon:SetTexture(s.itemIcon or 134400)
-            card.border:SetVertexColor(qRgb[1], qRgb[2], qRgb[3], 0.95)
+            local summary = Tracker:GetSummary(s)
+            if card.summary ~= summary then
+                card.summary = summary
+                card.session = s
+                local qRgb = Tracker.QUALITY_RGB[s.itemQuality or 1] or Tracker.QUALITY_RGB[1]
+                card.icon:SetTexture(s.itemIcon or 134400)
+                card.border:SetVertexColor(qRgb[1], qRgb[2], qRgb[3], 0.95)
 
-            local modeTag = (s.mode == "master") and "|cffE87A30[ML]|r " or "|cff4da6ff[GL]|r "
-            local qHex = Tracker:GetQualityColorHex(s.itemQuality)
-            local nameStr = s.itemName or "Unknown Item"
-            if (s.itemCount or 1) > 1 then
-                nameStr = nameStr .. " x" .. tostring(s.itemCount)
+                local modeTag = (s.mode == "master") and "|cffE87A30[ML]|r " or "|cff4da6ff[GL]|r "
+                local qHex = Tracker:GetQualityColorHex(s.itemQuality)
+                local nameStr = s.itemName or "Unknown Item"
+                if (s.itemCount or 1) > 1 then
+                    nameStr = nameStr .. " x" .. tostring(s.itemCount)
+                end
+                card.topLine:SetText(modeTag .. qHex .. nameStr .. "|r")
+
+                local statusInfo = STATUS_BADGES[s.status] or STATUS_BADGES.expired
+                card.badge:SetText(statusInfo.color .. statusInfo.text .. "|r")
+
+                local timeStr = Tracker:FormatClock(s.startedAt, false)
+                local tally = Tracker:GetTallyText(s)
+                card.midLine:SetText(tally .. (timeStr ~= "" and ("  |cff666666" .. timeStr .. "|r") or ""))
+                card.bottomLine:SetText(Tracker:GetInlinePreview(s))
+
+                if s.status == "active" then
+                    card.activeBar:Show()
+                    card.bg:SetColorTexture(0.91, 0.48, 0.19, 0.08)
+                else
+                    card.activeBar:Hide()
+                    card.bg:SetColorTexture(1, 1, 1, (i % 2 == 0) and 0.04 or 0.018)
+                end
+
+                card:Show()
             end
-            card.topLine:SetText(modeTag .. qHex .. nameStr .. "|r")
-
-            local statusInfo = STATUS_BADGES[s.status] or STATUS_BADGES.expired
-            card.badge:SetText(statusInfo.color .. statusInfo.text .. "|r")
-
-            local timeStr = Tracker:FormatClock(s.startedAt, false)
-            local tally = Tracker:GetTallyText(s)
-            card.midLine:SetText(tally .. (timeStr ~= "" and ("  |cff666666" .. timeStr .. "|r") or ""))
-            card.bottomLine:SetText(Tracker:GetInlinePreview(s))
-
-            if s.status == "active" then
-                card.activeBar:Show()
-                card.bg:SetColorTexture(0.91, 0.48, 0.19, 0.08)
-            else
-                card.activeBar:Hide()
-                card.bg:SetColorTexture(1, 1, 1, (i % 2 == 0) and 0.04 or 0.018)
-            end
-
-            card:Show()
-        else
+        elseif card.session then
+            card.summary = nil
             card.session = nil
             card:Hide()
         end
@@ -457,12 +475,15 @@ function MiniFrame:Refresh()
 end
 
 function MiniFrame:Show(isAuto)
+    if not ns.module.enabled then
+        return
+    end
+    if isAuto and not ns.module.db.autoShowMini then
+        self:Refresh()
+        return
+    end
     local f = EnsureMiniFrame()
     if isAuto then
-        local db = ns.module and ns.module.db
-        if not db or db.autoShowMini == false then
-            return
-        end
         CancelAutoHide()
         if not f:IsShown() then
             openedManually = false
@@ -484,6 +505,9 @@ function MiniFrame:Hide()
 end
 
 function MiniFrame:Toggle()
+    if not ns.module.enabled then
+        return
+    end
     local f = EnsureMiniFrame()
     if f:IsShown() then
         self:Hide()

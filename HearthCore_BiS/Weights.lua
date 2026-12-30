@@ -381,7 +381,7 @@ function Weights:ExportScaleString(classToken, specKey, db)
         else
             val = (profile.weights and profile.weights[meta.id]) or 0
         end
-        if val > EPSILON and meta.pawnKey then
+        if meta.pawnKey and (val > EPSILON or (meta.field and profile.modifiedMap[meta.field])) then
             tinsert(parts, meta.pawnKey .. "=" .. self:FormatNumber(val))
         end
     end

@@ -22,7 +22,7 @@ All modules live in one package and can be toggled individually in-game from the
 - **Copy Chat:** Subtle top-right button on chat frames to copy clean, unformatted text
 - **Clickable URLs:** Converts `http://`, `https://`, and `www.` links into clickable copy popups (taint-free)
 - **Improved Scroll:** `Shift+Scroll` for fast scrolling, `Ctrl+Scroll` for top/bottom, plus a Scroll-to-Bottom indicator
-- **Edit Box Tweaks:** Move cursor with Left/Right arrows without holding `Alt`, optional top-of-frame edit box, persistent sent message history (last 30 lines)
+- **Edit Box Tweaks:** Move cursor with Left/Right arrows without holding `Alt`, optional top-of-frame edit box, optional per-character history (30 lines, excluding commands and whispers)
 - **Class Colors:** Enables class-colored player names across standard chat channels
 - **Keyword Alerts:** Highlights configurable keywords in chat with an optional throttled notification sound
 - **Click-to-Target Player:** Hold a configurable modifier + mouse button combination (default `Alt + Left-Click`) on any player name in chat to target them securely out of combat
@@ -40,7 +40,7 @@ All modules live in one package and can be toggled individually in-game from the
 ### `HearthCore_Export` (Character Export)
 - Exports character profile, equipped gear, bags, cached bank, professions, talents, reputations, and currencies for the **HearthCore** web app
 - Produces a single-line versioned Base64 JSON string (`HC1:<base64>`) with an optional **Raw JSON** toggle
-- Automatically caches bank contents when you open your bank (stored per character in `HearthCoreDB`)
+- Caches bank contents per character by default. Local saving and export inclusion can be switched off independently
 - Configurable include toggles for every data category plus optional full item hyperlink strings
 - Open with `/hc export`, `/hc export json`, `/hc export hc1`, or the **Character Export** settings panel
 
@@ -75,7 +75,7 @@ Top-level JSON keys (optional sections are omitted when unchecked in settings):
 {
   "schemaVersion": 1,
   "format": "hearthcore",
-  "addonVersion": "0.4.3",
+  "addonVersion": "0.4.4",
   "exportedAt": 1735300000,
   "client": { "version": "...", "build": "...", "interface": 16001, "locale": "enUS", "region": "EU" },
   "character": { "name": "...", "realm": "...", "normalizedRealm": "...", "guid": "...", "faction": "...", "race": "...", "raceFile": "...", "class": "...", "classFile": "...", "level": 60, "sex": 2, "money": 0, "guild": null, "zone": "...", "subZone": "...", "itemLevel": null },
@@ -114,16 +114,18 @@ Top-level JSON keys (optional sections are omitted when unchecked in settings):
 - `/hc loot`, `/hcloot`, or `/hcrolls` — Open the Loot Tracker window
 - `/hc loot mini` — Toggle the compact Live + History Loot Monitor
 - `/hc loot roll [item]` — Start tracking a manual Master Loot roll
-- `/hc loot test` — Load sample Group Loot and Master Loot rolls (including tie, OS, duplicate, and irregular range)
+- `/hc loot test` — Preview sample Group Loot and Master Loot rolls without saving them (including tie, OS, duplicate, and irregular range)
 - `/hc loot clear` — Clear saved loot roll history
 
 ## Local Development Build
 
-Because external libraries (`LibStub`, `CallbackHandler-1.0`, `LibDataBroker-1.1`, `LibDBIcon-1.0`) are fetched at package time via `.pkgmeta`, run the local build script to produce a complete test `.zip` in `dist/HearthCore-local.zip`:
+Libraries are tracked in `Libs/` and verified against `scripts/libs.sha256`. Run the following command or `python -B scripts/build_local.py` to build `dist/HearthCore-local.zip`.
 
 ```bash
 ./scripts/build-local.sh
 ```
+
+Bundled dependencies include [LibStub](https://repos.wowace.com/wow/libstub/), [CallbackHandler](https://repos.wowace.com/wow/callbackhandler/), [LibDataBroker](https://github.com/tekkub/libdatabroker-1-1) and [LibDBIcon](https://repos.wowace.com/wow/libdbicon-1-0/). Review source changes before updating checksums.
 
 ## Automated Releases (CurseForge + GitHub)
 

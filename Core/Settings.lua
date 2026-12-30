@@ -207,7 +207,6 @@ function UI.CreateEditBox(panel, label, tooltip, getFn, setFn)
 
     local function Commit(self)
         self:ClearFocus()
-        setFn(self:GetText() or "")
     end
 
     eb:SetScript("OnEnterPressed", Commit)
@@ -466,12 +465,6 @@ function HearthCore:RefreshModuleList()
     if not corePanelBuilt or not moduleListAnchor then
         return
     end
-    for _, cb in ipairs(moduleListCheckboxes) do
-        cb:Hide()
-        cb:SetParent(nil)
-    end
-    wipe(moduleListCheckboxes)
-
     local y = moduleListAnchor.startY
     local list = self:GetModules()
     if #list == 0 then
@@ -481,8 +474,21 @@ function HearthCore:RefreshModuleList()
     moduleListAnchor.emptyLabel:Hide()
 
     for _, mod in ipairs(list) do
-        local cbName = NextWidgetName("HearthCoreModCB_")
-        local cb = CreateFrame("CheckButton", cbName, moduleListAnchor.parent, "UICheckButtonTemplate")
+        local cb = moduleListCheckboxes[mod.name]
+        if not cb then
+            local cbName = NextWidgetName("HearthCoreModCB_")
+            cb = CreateFrame("CheckButton", cbName, moduleListAnchor.parent, "UICheckButtonTemplate")
+            cb:SetScript("OnClick", function(btn)
+                if btn:GetChecked() then
+                    HearthCore:EnableModule(mod.name)
+                else
+                    HearthCore:DisableModule(mod.name)
+                end
+                btn:SetChecked(HearthCore:IsModuleEnabled(mod.name))
+            end)
+            moduleListCheckboxes[mod.name] = cb
+        end
+        cb:ClearAllPoints()
         cb:SetPoint("TOPLEFT", moduleListAnchor.parent, "TOPLEFT", 14, y)
         local textRegion = cb.Text or _G[cb:GetName() .. "Text"]
         if textRegion then
@@ -490,14 +496,6 @@ function HearthCore:RefreshModuleList()
             textRegion:SetFontObject("GameFontHighlight")
         end
         cb:SetChecked(self:IsModuleEnabled(mod.name))
-        cb:SetScript("OnClick", function(btn)
-            if btn:GetChecked() then
-                HearthCore:EnableModule(mod.name)
-            else
-                HearthCore:DisableModule(mod.name)
-            end
-        end)
-        tinsert(moduleListCheckboxes, cb)
         y = y - 28
     end
 end
@@ -561,8 +559,15 @@ function HearthCore:RegisterModuleSettings(moduleName, displayName, builderFn)
         return
     end
     local panel = CreateScrollablePanel(displayName or moduleName)
-    self:SafeCall(builderFn, panel, UI)
-    UpdateContentHeight(panel)
+    tinsert(panel.refreshers, function()
+        if not builderFn then
+            return
+        end
+        local fn = builderFn
+        builderFn = nil
+        self:SafeCall(fn, panel, UI)
+        UpdateContentHeight(panel)
+    end)
     moduleCategories[moduleName] = RegisterCategory(panel, displayName or moduleName, false)
 end
 
@@ -653,7 +658,9 @@ SlashCmdList["HEARTHCORE"] = function(msg)
             return
         end
         if cmd == "enable" then
-            HearthCore:EnableModule(mod.name)
+            if not HearthCore:EnableModule(mod.name) then
+                return
+            end
             HearthCore:Print("Enabled module:", mod.displayName)
         else
             HearthCore:DisableModule(mod.name)

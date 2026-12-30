@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Validate HearthCore TOC files and .pkgmeta packaging structure."""
 
+import hashlib
+from pathlib import Path
+import xml.etree.ElementTree as ET
 import os
 import re
 import sys
@@ -98,11 +101,40 @@ def validate_pkgmeta() -> list[str]:
     return errors
 
 
+def package_files():
+    root = Path(ROOT)
+    yield root / "LICENSE"
+    for rel, _ in TOC_TARGETS:
+        toc = root / rel
+        yield toc
+        for line in toc.read_text(encoding="utf-8").splitlines():
+            if line.strip() and not line.startswith("#"):
+                yield toc.parent / line.strip().replace("\\", "/")
+    for node in ET.parse(root / "Libs/embeds.xml").getroot():
+        yield root / "Libs" / node.attrib["file"].replace("\\", "/")
+
+
+def validate_libraries():
+    root = Path(ROOT)
+    expected = {}
+    for line in (root / "scripts/libs.sha256").read_text().splitlines():
+        digest, filename = line.split()
+        expected[filename] = digest
+    actual = {}
+    for path in package_files():
+        if not path.is_file() or root not in path.resolve().parents:
+            return [f"Invalid package path {path}"]
+        if path.suffix == ".lua" and path.is_relative_to(root / "Libs"):
+            actual[path.relative_to(root).as_posix()] = hashlib.sha256(path.read_text(encoding="utf8").encode()).hexdigest()
+    return [] if actual == expected else ["Library manifest mismatch. Review Libs and scripts/libs.sha256."]
+
+
 def main() -> int:
     all_errors: list[str] = []
     for rel_path, is_root in TOC_TARGETS:
         all_errors.extend(validate_toc(rel_path, is_root))
     all_errors.extend(validate_pkgmeta())
+    all_errors.extend(validate_libraries())
 
     if all_errors:
         for err in all_errors:

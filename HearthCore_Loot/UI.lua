@@ -8,7 +8,8 @@ local FRAME_WIDTH = 760
 local FRAME_HEIGHT = 500
 local ITEM_ROW_HEIGHT = 48
 local ROLL_ROW_HEIGHT = 24
-local MAX_ITEM_ROWS = 100
+local MAX_ITEM_ROWS = 25
+local page = 1
 local MAX_ROLL_ROWS = 60
 
 local mainFrame = nil
@@ -166,6 +167,9 @@ local function CreateCopyPopup(text)
 end
 
 function UI:OpenManualRollDialog()
+    if not ns.module.enabled then
+        return
+    end
     if not manualDialog then
         local tpl = BackdropTemplateMixin and "BackdropTemplate" or nil
         local f = CreateFrame("Frame", "HearthCoreLootManualDialog", UIParent, tpl)
@@ -549,7 +553,7 @@ local function CreateRollRow(parent, index)
         GameTooltip:AddDoubleLine(firstLabel, primaryTime, 0.2, 1, 0.4, 0.75, 0.75, 0.75)
         if r.duplicates and #r.duplicates > 0 then
             GameTooltip:AddLine(" ")
-            GameTooltip:AddLine("Ignored duplicate rolls:", 1, 0.6, 0)
+            GameTooltip:AddLine("Recent ignored duplicate rolls:", 1, 0.6, 0)
             for _, d in ipairs(r.duplicates) do
                 local dupLabel = string.format("  %d (%d-%d)", d.roll, d.min or 1, d.max or 100)
                 local dupTime = ns.Tracker:FormatClock(d.at, true)
@@ -894,6 +898,21 @@ local function EnsureMainFrame()
     footerLeft:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 16, 11)
     f.footerLeft = footerLeft
 
+    local function PageButton(label, offset, delta)
+        local button = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        button:SetSize(38, 20)
+        button:SetText(label)
+        button:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", offset, 7)
+        button:SetScript("OnClick", function()
+            page = page + delta
+            state.selectedSessionId = nil
+            itemScroll:SetVerticalScroll(0)
+            UI:Refresh()
+        end)
+        return button
+    end
+    f.prev = PageButton("<", 208, -1)
+    f.nextPage = PageButton(">", 250, 1)
     local footerRight = f:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
     footerRight:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -16, 11)
     footerRight:SetText("Hover: Tooltip  |  Shift-Click: Link  |  Ctrl-Click: Preview")
@@ -910,6 +929,9 @@ local function EnsureMainFrame()
     end
 
     f:Hide()
+    f:SetScript("OnHide", function()
+        UI:ReleaseRows()
+    end)
     mainFrame = f
     return f
 end
@@ -917,6 +939,9 @@ end
 local function RenderDetailPane(f, session)
     local Tracker = ns.Tracker
     if not session then
+        for _, row in ipairs(f.rollRows) do
+            row.sessionData, row.rollData = nil, nil
+        end
         f.detailHeader:Hide()
         f.banner:Hide()
         f.colHeader:Hide()
@@ -950,7 +975,7 @@ local function RenderDetailPane(f, session)
     f.detailMeta:SetText(metaLine)
 
     if session.mode == "master" then
-        f.mlActionBtn:Show()
+        f.mlActionBtn:SetShown(not session.isTest)
         f.mlActionBtn:SetText(session.status == "active" and "Close Rolls" or "Reopen")
         if session.unlinked then
             f.detailNote:SetText("|cffffcc33Unlinked /roll session|r  (will auto-link if item is awarded)")
@@ -1048,7 +1073,7 @@ local function RenderDetailPane(f, session)
                     tinsert(infos, "|cffFFD100Awarded|r")
                 end
                 if r.duplicates and #r.duplicates > 0 then
-                    tinsert(infos, string.format("|cffff9900+%d dup|r", #r.duplicates))
+                    tinsert(infos, string.format("|cffff9900+%d dup|r", r.duplicateCount or #r.duplicates))
                 end
                 row.infoText:SetText(table.concat(infos, " "))
 
@@ -1071,6 +1096,19 @@ local function RenderDetailPane(f, session)
     f.rollContent:SetHeight(math.max(240, count * ROLL_ROW_HEIGHT + 8))
 end
 
+function UI:ReleaseRows()
+    if not mainFrame then
+        return
+    end
+    for _, row in ipairs(mainFrame.itemRows) do
+        row.session, row.summary = nil, nil
+        row:Hide()
+    end
+    for _, row in ipairs(mainFrame.rollRows) do
+        row.sessionData, row.rollData = nil, nil
+        row:Hide()
+    end
+end
 function UI:Refresh()
     if not mainFrame or not mainFrame:IsShown() then
         return
@@ -1078,46 +1116,53 @@ function UI:Refresh()
     local Tracker = ns.Tracker
     mainFrame.groupText:SetText(Tracker:GetGroupSummary())
 
-    local allHistory = Tracker:GetHistory()
+    local allHistory = Tracker:GetDisplayHistory()
     local filtered = {}
+    local selected
     for _, s in ipairs(allHistory) do
         if MatchesFilters(s) then
             tinsert(filtered, s)
+            if s.id == state.selectedSessionId then
+                selected = s
+                page = math.ceil(#filtered / MAX_ITEM_ROWS)
+            end
         end
     end
-
-    local selected = state.selectedSessionId and Tracker:GetSessionById(state.selectedSessionId) or nil
-    if selected and not MatchesFilters(selected) then
-        selected = nil
-    end
-    if not selected and #filtered > 0 then
-        selected = filtered[1]
-        state.selectedSessionId = selected.id
-    end
-
-    local count = math.min(#filtered, MAX_ITEM_ROWS)
+    local pages = math.max(1, math.ceil(#filtered / MAX_ITEM_ROWS))
+    page = math.max(1, math.min(page, pages))
+    local first = (page - 1) * MAX_ITEM_ROWS
+    selected = selected or filtered[first + 1]
+    state.selectedSessionId = selected and selected.id
+    mainFrame.prev:SetEnabled(page > 1)
+    mainFrame.nextPage:SetEnabled(page < pages)
+    local count = math.min(#filtered - first, MAX_ITEM_ROWS)
     for i = 1, MAX_ITEM_ROWS do
         local row = mainFrame.itemRows[i]
         if i <= count then
-            local s = filtered[i]
-            row.session = s
-            local qRgb = Tracker.QUALITY_RGB[s.itemQuality or 1] or Tracker.QUALITY_RGB[1]
-            row.icon:SetTexture(s.itemIcon or 134400)
-            row.border:SetVertexColor(qRgb[1], qRgb[2], qRgb[3], 0.95)
+            local s = filtered[first + i]
+            local summary = Tracker:GetSummary(s)
+            if row.summary ~= summary then
+                row.summary = summary
+                row.session = s
+                local qRgb = Tracker.QUALITY_RGB[s.itemQuality or 1] or Tracker.QUALITY_RGB[1]
+                row.icon:SetTexture(s.itemIcon or 134400)
+                row.border:SetVertexColor(qRgb[1], qRgb[2], qRgb[3], 0.95)
 
-            local qHex = Tracker:GetQualityColorHex(s.itemQuality)
-            local nameStr = s.itemName or "Unknown Item"
-            if (s.itemCount or 1) > 1 then
-                nameStr = nameStr .. " x" .. tostring(s.itemCount)
+                local qHex = Tracker:GetQualityColorHex(s.itemQuality)
+                local nameStr = s.itemName or "Unknown Item"
+                if (s.itemCount or 1) > 1 then
+                    nameStr = nameStr .. " x" .. tostring(s.itemCount)
+                end
+                row.nameText:SetText(qHex .. nameStr .. "|r")
+                row.timeText:SetText(Tracker:FormatClock(s.startedAt, false))
+
+                local modeTag = (s.mode == "master") and "|cffE87A30[ML]|r" or "|cff4da6ff[GL]|r"
+                local st = STATUS_META[s.status] or STATUS_META.expired
+                row.metaText:SetText(
+                    string.format("%s %s%s|r  %s", modeTag, st.color, st.text, Tracker:GetTallyText(s))
+                )
+                row.previewText:SetText(Tracker:GetInlinePreview(s))
             end
-            row.nameText:SetText(qHex .. nameStr .. "|r")
-            row.timeText:SetText(Tracker:FormatClock(s.startedAt, false))
-
-            local modeTag = (s.mode == "master") and "|cffE87A30[ML]|r" or "|cff4da6ff[GL]|r"
-            local st = STATUS_META[s.status] or STATUS_META.expired
-            row.metaText:SetText(string.format("%s %s%s|r  %s", modeTag, st.color, st.text, Tracker:GetTallyText(s)))
-            row.previewText:SetText(Tracker:GetInlinePreview(s))
-
             if selected and s.id == selected.id then
                 row.selectedTex:Show()
             else
@@ -1125,6 +1170,7 @@ function UI:Refresh()
             end
             row:Show()
         else
+            row.summary = nil
             row.session = nil
             row:Hide()
         end
@@ -1142,12 +1188,23 @@ function UI:Refresh()
     end
 
     mainFrame.itemContent:SetHeight(math.max(300, count * ITEM_ROW_HEIGHT + 8))
-    mainFrame.footerLeft:SetText(string.format("Showing %d of %d saved items", #filtered, #allHistory))
+    mainFrame.footerLeft:SetText(
+        string.format(
+            "%s%d-%d / %d",
+            selected and selected.isTest and "Test " or "",
+            count > 0 and first + 1 or 0,
+            first + count,
+            #filtered
+        )
+    )
 
     RenderDetailPane(mainFrame, selected)
 end
 
 function UI:Show()
+    if not ns.module.enabled then
+        return
+    end
     local f = EnsureMainFrame()
     f:Show()
     self:Refresh()
@@ -1160,6 +1217,9 @@ function UI:Hide()
 end
 
 function UI:Toggle()
+    if not ns.module.enabled then
+        return
+    end
     local f = EnsureMainFrame()
     if f:IsShown() then
         self:Hide()
@@ -1173,6 +1233,9 @@ function UI:IsShown()
 end
 
 function UI:ShowSession(sessionId)
+    if sessionId > 0 then
+        ns.Tracker:EndPreview()
+    end
     state.selectedSessionId = sessionId
     self:Show()
 end

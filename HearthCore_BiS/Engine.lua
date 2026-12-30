@@ -179,38 +179,26 @@ local function GetMatchingSources(item, factionId, sourceFilters)
         return nil
     end
 
-    local factionMatched = {}
-    local hasAnyFactionSpecific = false
-    for _, src in ipairs(sources) do
-        if src.f then
-            hasAnyFactionSpecific = true
-        end
-        if not src.f or src.f == factionId then
-            tinsert(factionMatched, src)
-        end
-    end
-
-    -- Hide items whose only listed sources belong to the opposite faction
-    if hasAnyFactionSpecific and #factionMatched == 0 then
-        return nil
-    end
-
-    if not sourceFilters then
-        return factionMatched
-    end
-
-    local filtered = {}
-    for _, src in ipairs(factionMatched) do
+    local filtered
+    for i, src in ipairs(sources) do
         local info = SOURCE_INFO_BY_ID[src.t]
-        if info and sourceFilters[info.key] ~= false then
-            tinsert(filtered, src)
+        if (not src.f or src.f == factionId) and (not sourceFilters or (info and sourceFilters[info.key] ~= false)) then
+            if filtered then
+                tinsert(filtered, src)
+            end
+        elseif not filtered then
+            filtered = {}
+            for j = 1, i - 1 do
+                filtered[j] = sources[j]
+            end
         end
     end
-
-    if #filtered == 0 then
-        return nil
+    if not filtered then
+        return sources
     end
-    return filtered
+    if #filtered > 0 then
+        return filtered
+    end
 end
 
 local function CanEquipInDisplaySlot(item, slotInfo, classInfo, spec, targetLevel)
@@ -433,7 +421,7 @@ function Engine:FormatAllSources(sources)
 end
 
 local function CompareCandidates(a, b)
-    if math.abs(a.score - b.score) > 0.01 then
+    if math.floor(a.score * 100 + 0.5) ~= math.floor(b.score * 100 + 0.5) then
         return a.score > b.score
     end
     if (a.item.il or 0) ~= (b.item.il or 0) then
@@ -498,6 +486,19 @@ function Engine:CalculateSlot(slotInfo, params)
 
     table.sort(candidates, CompareCandidates)
 
+    local best1H, best2H
+    if slotInfo.isMainHand then
+        for _, entry in ipairs(candidates) do
+            if entry.item.h == 4 then
+                best2H = best2H or entry
+            else
+                best1H = best1H or entry
+            end
+            if best1H and best2H then
+                break
+            end
+        end
+    end
     -- Trim to top N candidates
     if #candidates > limit then
         for i = #candidates, limit + 1, -1 do
@@ -505,37 +506,34 @@ function Engine:CalculateSlot(slotInfo, params)
         end
     end
 
-    local bestScore = candidates[1] and candidates[1].score or 0
-    local equippedId = params.equippedMap and params.equippedMap[slotInfo.invSlot] or nil
-    local equippedItem = equippedId and self:GetItemById(equippedId) or nil
-    local equippedScore = 0
-    if equippedItem then
-        equippedScore = self:ScoreItem(equippedItem, spec, slotInfo, targetLevel, params.raceToken, weightProfile)
-    end
+    local result = { slot = slotInfo, candidates = candidates, best1H = best1H, best2H = best2H }
+    self:RefreshSlot(result, params, spec, weightProfile, targetLevel)
+    return result
+end
 
-    local bagMap = params.bagMap or {}
-    for rank, entry in ipairs(candidates) do
+function Engine:RefreshSlot(result, params, spec, profile, level)
+    local slot = result.slot
+    local id = params.equippedMap and params.equippedMap[slot.invSlot]
+    local item = self:GetItemById(id)
+    local score = item and self:ScoreItem(item, spec, slot, level, params.raceToken, profile) or 0
+    local best = result.candidates[1]
+    result.bestScore = best and best.score or 0
+    result.equippedId, result.equippedItem, result.equippedScore = id, item, score
+    for rank, entry in ipairs(result.candidates) do
         entry.rank = rank
-        entry.pctOfBest = (bestScore > 0) and (entry.score / bestScore * 100) or 100
-        entry.isEquipped = (equippedId ~= nil and entry.item.id == equippedId)
-        entry.inBags = (not entry.isEquipped) and (bagMap[entry.item.id] == true)
-        if equippedScore > 0 then
-            entry.deltaPct = ((entry.score - equippedScore) / equippedScore) * 100
-        elseif equippedId == nil then
-            entry.deltaPct = nil
-        else
-            entry.deltaPct = nil
-        end
+        entry.pctOfBest = entry.score / result.bestScore * 100
+        entry.isEquipped = id == entry.item.id
+        entry.inBags = not entry.isEquipped and params.bagMap and params.bagMap[entry.item.id] == true
+        entry.deltaPct = score > 0 and (entry.score - score) / score * 100 or nil
     end
+end
 
-    return {
-        slot = slotInfo,
-        candidates = candidates,
-        equippedId = equippedId,
-        equippedItem = equippedItem,
-        equippedScore = equippedScore,
-        bestScore = bestScore,
-    }
+function Engine:RefreshOwned(results, params)
+    params.equippedMap, params.bagMap = self:GetOwnedItemMap()
+    local spec = ns.Specs:GetSpecByKey(params.classToken, params.specKey)
+    for _, result in pairs(results) do
+        self:RefreshSlot(result, params, spec, params.weightProfile, params.level)
+    end
 end
 
 function Engine:CalculateAll(params)
@@ -569,7 +567,40 @@ function Engine:CalculateAll(params)
             runParams.excludeUniqueId = trinket1UniqueId
         end
 
-        local res = self:CalculateSlot(slotInfo, runParams)
+        if slotInfo.isOffHand then
+            local main = results.MAINHAND.best1H
+            if main and main.item.u == 1 then
+                runParams.excludeUniqueId = main.item.id
+            end
+        end
+        local res
+        if slotInfo.secondary then
+            local primary = results[slotInfo.key == "FINGER2" and "FINGER1" or "TRINKET1"]
+            local entries = {}
+            for _, e in ipairs(primary.candidates) do
+                if e.item.id ~= runParams.excludeUniqueId and #entries < runParams.limit then
+                    entries[#entries + 1] = { item = e.item, score = e.score, sources = e.sources }
+                end
+            end
+            res = { slot = slotInfo, candidates = entries }
+            self:RefreshSlot(
+                res,
+                runParams,
+                ns.Specs:GetSpecByKey(params.classToken, params.specKey),
+                weightProfile,
+                params.level
+            )
+            primary.candidates[runParams.limit + 1] = nil
+        else
+            local extra = slotInfo.key == "FINGER1" or slotInfo.key == "TRINKET1"
+            if extra then
+                runParams.limit = runParams.limit + 1
+            end
+            res = self:CalculateSlot(slotInfo, runParams)
+            if extra then
+                runParams.limit = runParams.limit - 1
+            end
+        end
         results[slotInfo.key] = res
 
         local top = res.candidates[1]
@@ -584,19 +615,7 @@ function Engine:CalculateAll(params)
     local mhRes = results["MAINHAND"]
     local ohRes = results["OFFHAND"]
     if mhRes and ohRes then
-        local best2H = nil
-        local best1H = nil
-        for _, cand in ipairs(mhRes.candidates) do
-            if cand.item.h == 4 and not best2H then
-                best2H = cand
-            elseif cand.item.h ~= 4 and not best1H then
-                best1H = cand
-            end
-            if best2H and best1H then
-                break
-            end
-        end
-
+        local best2H, best1H = mhRes.best2H, mhRes.best1H
         local bestOH = ohRes.candidates[1]
         if best2H and best1H and bestOH then
             local comboScore = best1H.score + bestOH.score
@@ -608,7 +627,7 @@ function Engine:CalculateAll(params)
                 mhRes.weaponAdvice =
                     string.format("Best setup: 1H + Off-Hand (%.0f) > Two-Hand (%.0f)", comboScore, best2H.score)
             end
-        elseif best2H and not bestOH then
+        elseif best2H and (not best1H or (not bestOH and best2H.score >= best1H.score)) then
             ohRes.coveredByTwoHand = best2H.item
         end
     end

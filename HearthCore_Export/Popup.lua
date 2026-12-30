@@ -176,6 +176,10 @@ local function EnsureExportFrame()
     f.scrollFrame = scroll
 
     tinsert(UISpecialFrames, "HearthCoreExportFrame")
+    f:SetScript("OnHide", function()
+        currentText = ""
+        eb:SetText("")
+    end)
     exportFrame = f
     return exportFrame
 end

@@ -102,7 +102,7 @@ local function ParseItemLink(link)
     local numBonuses = SafeToNumber(fields[13])
     if numBonuses and numBonuses > 0 then
         local bonusIds = {}
-        for i = 14, 13 + numBonuses do
+        for i = 14, math.min(#fields, 13 + numBonuses) do
             local bonusId = SafeToNumber(fields[i])
             if bonusId and bonusId > 0 then
                 tinsert(bonusIds, bonusId)
@@ -545,10 +545,10 @@ local function CollectBankLive(includeLinks)
 end
 
 function Collector:CacheBank()
-    if not ns.module or not ns.module.db then
+    if not ns.module or not ns.module.db or not ns.module.db.cacheBank then
         return false
     end
-    local containers, totalItems = CollectBankLive(true)
+    local containers, totalItems = CollectBankLive(ns.module.db.includeItemLinks ~= false)
     if #containers == 0 then
         return false
     end
@@ -576,15 +576,24 @@ local function CopyCachedContainers(containers, includeLinks)
     for _, container in ipairs(containers or {}) do
         local items = {}
         for _, item in ipairs(container.items or {}) do
-            local copy = HearthCore:DeepCopy(item)
-            if not includeLinks then
-                copy.link = nil
+            local copy = {
+                slot = item.slot,
+                itemId = item.itemId,
+                name = item.name,
+                count = item.count,
+                quality = item.quality,
+                itemLevel = item.itemLevel,
+                icon = item.icon,
+                isBound = item.isBound,
+                enchantId = item.enchantId,
+                suffixId = item.suffixId,
+                link = includeLinks and item.link or nil,
+            }
+            if item.gems then
+                copy.gems = Codec.Array({ unpack(item.gems) })
             end
-            if copy.gems then
-                copy.gems = Codec.Array(copy.gems)
-            end
-            if copy.bonusIds then
-                copy.bonusIds = Codec.Array(copy.bonusIds)
+            if item.bonusIds then
+                copy.bonusIds = Codec.Array({ unpack(item.bonusIds) })
             end
             tinsert(items, copy)
         end
@@ -602,11 +611,16 @@ local function CopyCachedContainers(containers, includeLinks)
 end
 
 local function GetBankPayload(includeLinks)
-    if ns.isBankOpen then
+    if ns.isBankOpen and not ns.module.db.cacheBank then
+        local containers, count = CollectBankLive(includeLinks)
+        return { cached = #containers > 0, cachedAt = time(), containers = Codec.Array(containers) },
+            count,
+            #containers > 0
+    elseif ns.isBankOpen then
         Collector:CacheBank()
     end
 
-    local cache = ns.module and ns.module.db and ns.module.db.bankCache
+    local cache = ns.module and ns.module.db and ns.module.db.cacheBank and ns.module.db.bankCache
     local entry = cache and cache[GetCharKey()]
     if entry and type(entry.containers) == "table" and #entry.containers > 0 then
         local containers = CopyCachedContainers(entry.containers, includeLinks)
@@ -902,7 +916,7 @@ function Collector:BuildPayload(db)
         addonVersion = HearthCore.version,
         exportedAt = time(),
         client = CollectClient(),
-        character = character,
+        character = db.minimalProfile and { name = character.name, money = character.money } or character,
     }
 
     local stats = {

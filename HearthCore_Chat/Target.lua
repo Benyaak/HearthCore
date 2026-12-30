@@ -69,10 +69,13 @@ local function ExtractPlayerNameFromLink(link)
         return nil
     end
     local name, realm = strsplit("-", rawName, 2)
-    if not name or name == "" then
+    if not name or name == "" or string.find(name, "[^%a\128-\255]") then
         return nil
     end
     if realm and realm ~= "" then
+        if string.find(realm, "[^%w\128-\255%-']") then
+            return nil
+        end
         local ownRealm = GetOwnNormalizedRealm()
         if ownRealm and strlower(realm) == strlower(ownRealm) then
             return name
@@ -312,6 +315,9 @@ local function OnCombatStart()
 end
 
 local function OnCombatEnd()
+    if IsFeatureEnabled() then
+        EnsureSecureButton()
+    end
     if secureButton and (pendingCombatHide or secureButton:IsShown()) then
         secureButton:Hide()
     end
@@ -324,8 +330,8 @@ end
 function Target:Apply(enabled)
     if enabled then
         HookAllChatFrames()
-        EnsureSecureButton()
         if not InCombatLockdown() then
+            EnsureSecureButton()
             Disarm("apply")
             ClearButtonSuffixes()
         end

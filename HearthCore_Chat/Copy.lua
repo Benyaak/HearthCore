@@ -113,7 +113,7 @@ local function CopyChatFrameLines(chatFrame)
         return
     end
     local lines = {}
-    local startIdx = math.max(1, count - 200)
+    local startIdx = math.max(1, count - 199)
     for i = startIdx, count do
         local msg = chatFrame:GetMessageInfo(i)
         if HearthCore:IsAccessibleString(msg) and msg ~= "" then

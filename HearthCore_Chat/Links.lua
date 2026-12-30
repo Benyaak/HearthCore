@@ -56,7 +56,7 @@ local function UrlMessageFilter(_, _, msg, ...)
         return "\001HC" .. tostring(#savedLinks) .. "\002"
     end)
 
-    local urlChars = "[%w%-%._~:/%?#@!%$&'%(%)%*%+,;=]+"
+    local urlChars = "[%w%%%-%._~:/%?#@!%$&'%(%)%*%+,;=]+"
     -- Prepend a space so Lua patterns can uniformly match start-of-string and delimiters
     masked = " " .. masked
     masked = string.gsub(masked, "([%s%(%[%{])(https?://" .. urlChars .. ")", function(prefix, url)
@@ -85,7 +85,14 @@ local function HandleHyperlink(link)
         return
     end
     local linkType, addonTag, payload = strsplit(":", link, 3)
-    if linkType == "addon" and addonTag == "HearthCoreURL" and payload and payload ~= "" and ns.Copy then
+    if
+        linkType == "addon"
+        and addonTag == "HearthCoreURL"
+        and HearthCore:IsAccessibleString(payload)
+        and (payload:match("^https?://") or payload:match("^www%."))
+        and not payload:find("[%c|%s]")
+        and ns.Copy
+    then
         ns.Copy:ShowPopup("Copy URL", payload)
     end
 end

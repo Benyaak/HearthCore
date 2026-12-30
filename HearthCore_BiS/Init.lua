@@ -42,8 +42,7 @@ local function RegisterSlashCommands()
         end
         local lvl = tonumber(trimmed)
         if lvl and lvl >= 1 and lvl <= 60 then
-            ns.UI:Show()
-            ns.UI:SetLevel(lvl)
+            ns.UI:Show(lvl)
         else
             ns.UI:Toggle()
         end
@@ -55,10 +54,7 @@ function mod:ToggleWindow()
 end
 
 function mod:OpenAtLevel(level)
-    ns.UI:Show()
-    if level then
-        ns.UI:SetLevel(level)
-    end
+    ns.UI:Show(level)
 end
 
 function mod:OpenWeights()
@@ -69,10 +65,23 @@ function mod:OnInitialize()
     RegisterSlashCommands()
 end
 
+local pending = false
+local function InventoryChanged()
+    if pending or not ns.UI:IsShown() then
+        return
+    end
+    pending = true
+    C_Timer.After(0, function()
+        pending = false
+        if mod.enabled then
+            ns.UI:RefreshInventory()
+        end
+    end)
+end
 function mod:OnEnable()
     RegisterSlashCommands()
-    HearthCore:RegisterEvent(self, "PLAYER_EQUIPMENT_CHANGED", RefreshIfVisible)
-    HearthCore:RegisterEvent(self, "BAG_UPDATE_DELAYED", RefreshIfVisible)
+    HearthCore:RegisterEvent(self, "PLAYER_EQUIPMENT_CHANGED", InventoryChanged)
+    HearthCore:RegisterEvent(self, "BAG_UPDATE_DELAYED", InventoryChanged)
     HearthCore:RegisterEvent(self, "PLAYER_LEVEL_UP", function(_, _, newLevel)
         if mod.enabled and ns.UI and ns.UI:IsShown() then
             ns.UI:SetLevel(newLevel)

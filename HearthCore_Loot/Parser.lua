@@ -11,8 +11,16 @@ function Parser:ShortName(fullName)
     if not HearthCore:IsAccessibleString(fullName) or fullName == "" then
         return "Unknown"
     end
-    local short = strsplit("-", fullName, 2)
-    return (short and short ~= "") and short or fullName
+    local name, realm = strsplit("-", fullName, 2)
+    if
+        realm
+        and realm ~= ""
+        and GetNormalizedRealmName
+        and strlower(realm) ~= strlower(GetNormalizedRealmName() or "")
+    then
+        return fullName
+    end
+    return name ~= "" and name or fullName
 end
 
 function Parser:ExtractItemLinks(text)

@@ -9,6 +9,14 @@ local addMessageHooked = {}
 local editBoxHooked = {}
 local savedEditBoxPoints = {}
 local historyRestored = false
+local originalFrames = {}
+local originalColors = {}
+local function CharacterHistory(db)
+    local key = UnitGUID and UnitGUID("player") or UnitName("player") .. "-" .. GetRealmName()
+    db.historyByCharacter = db.historyByCharacter or {}
+    db.historyByCharacter[key] = db.historyByCharacter[key] or {}
+    return db.historyByCharacter[key]
+end
 local keywordFilterActive = false
 local cachedKeywords = {}
 local lastKeywordSound = 0
@@ -117,14 +125,10 @@ local function RecordHistoryLine(text)
     if not mod or not mod.db or type(text) ~= "string" or text == "" then
         return
     end
-    if string.sub(text, 1, 1) == "/" and string.len(text) > 120 then
+    if string.find(text, "^%s*/") then
         return
     end
-    local history = mod.db.sentHistory
-    if type(history) ~= "table" then
-        history = {}
-        mod.db.sentHistory = history
-    end
+    local history = CharacterHistory(mod.db)
     if history[#history] == text then
         return
     end
@@ -182,17 +186,31 @@ local function ApplyEditBoxTweaks(chatFrame, db, enabled)
         eb:HookScript("OnEnterPressed", function(self)
             local mod = ns.module
             if mod and mod.enabled and mod.db and mod.db.persistHistory then
+                local channel = self:GetAttribute("chatType")
+                if not HearthCore:IsAccessibleString(channel) then
+                    return
+                end
+                if
+                    channel ~= "SAY"
+                    and channel ~= "YELL"
+                    and channel ~= "GUILD"
+                    and channel ~= "PARTY"
+                    and channel ~= "RAID"
+                    and channel ~= "CHANNEL"
+                then
+                    return
+                end
                 local text = self:GetText()
-                if text and text ~= "" then
+                if HearthCore:IsAccessibleString(text) and text ~= "" then
                     RecordHistoryLine(text)
                 end
             end
         end)
     end
 
-    if enabled and db.persistHistory and not historyRestored and type(db.sentHistory) == "table" then
+    if enabled and db.persistHistory and not historyRestored then
         historyRestored = true
-        for _, line in ipairs(db.sentHistory) do
+        for _, line in ipairs(CharacterHistory(db)) do
             if type(line) == "string" and line ~= "" then
                 eb:AddHistoryLine(line)
             end
@@ -206,9 +224,39 @@ function Features:RefreshKeywords()
     if not mod or not mod.db then
         return
     end
+    local seen = {}
     for _, token in ipairs(HearthCore:SplitList(mod.db.keywords)) do
-        tinsert(cachedKeywords, strlower(token))
+        local kw = strlower(token)
+        if not seen[kw] then
+            seen[kw] = true
+            local escaped = kw:gsub("(%W)", "%%%1")
+            local pattern = escaped:gsub("%a", function(ch)
+                return "[" .. ch .. ch:upper() .. "]"
+            end)
+            tinsert(cachedKeywords, { key = kw, pattern = pattern })
+        end
     end
+end
+
+local function Highlight(text)
+    local parts = {}
+    local pos = 1
+    while pos <= #text do
+        local first, last
+        for _, kw in ipairs(cachedKeywords) do
+            local a, b = text:find(kw.pattern, pos)
+            if a and (not first or a < first or (a == first and b > last)) then
+                first, last = a, b
+            end
+        end
+        if not first then
+            break
+        end
+        parts[#parts + 1] = text:sub(pos, first - 1) .. "|cffFFD100" .. text:sub(first, last) .. "|r"
+        pos = last + 1
+    end
+    parts[#parts + 1] = text:sub(pos)
+    return table.concat(parts)
 end
 
 local function KeywordMessageFilter(_, _, msg, sender, ...)
@@ -230,7 +278,7 @@ local function KeywordMessageFilter(_, _, msg, sender, ...)
     local lowerMsg = strlower(msg)
     local matched = false
     for _, kw in ipairs(cachedKeywords) do
-        if string.find(lowerMsg, kw, 1, true) then
+        if string.find(lowerMsg, kw.key, 1, true) then
             matched = true
             break
         end
@@ -240,24 +288,17 @@ local function KeywordMessageFilter(_, _, msg, sender, ...)
     end
 
     -- Preserve hyperlinks while highlighting matched keywords in gold
-    local savedLinks = {}
-    local masked = string.gsub(msg, "(|H.-|h.-|h)", function(link)
-        tinsert(savedLinks, link)
-        return "\001HK" .. tostring(#savedLinks) .. "\002"
-    end)
-
-    for _, kw in ipairs(cachedKeywords) do
-        local escaped = string.gsub(kw, "([%(%)%.%%%+%-%*%?%[%]%^%$])", "%%%1")
-        local caseInsensitive = string.gsub(escaped, "%a", function(ch)
-            return "[" .. string.lower(ch) .. string.upper(ch) .. "]"
-        end)
-        masked = string.gsub(masked, "(" .. caseInsensitive .. ")", "|cffFFD100%1|r")
+    local parts = {}
+    local pos = 1
+    for a, link, b in msg:gmatch("()(|H.-|h.-|h)()") do
+        parts[#parts + 1] = Highlight(msg:sub(pos, a - 1))
+        parts[#parts + 1] = link
+        pos = b
     end
-
-    if #savedLinks > 0 then
-        masked = string.gsub(masked, "\001HK(%d+)\002", function(idx)
-            return savedLinks[tonumber(idx)] or ""
-        end)
+    parts[#parts + 1] = Highlight(msg:sub(pos))
+    local masked = table.concat(parts)
+    if masked == msg then
+        return false
     end
 
     if mod.db.keywordSound and PlaySound and SOUNDKIT and SOUNDKIT.TELL_MESSAGE then
@@ -285,14 +326,24 @@ local function SetKeywordFilterActive(active)
     end
 end
 
-local function ApplyClassColors(enabled)
+local function ApplyClassColors(enabled, restore)
     local setter = SetChatColorNameByClass or ToggleChatColorNamesByClassGroup
     if not setter or not ChatTypeInfo then
         return
     end
     for _, chatType in ipairs(CLASS_COLOR_CHAT_TYPES) do
         if ChatTypeInfo[chatType] then
-            pcall(setter, chatType, enabled and true or false)
+            if restore then
+                if originalColors[chatType] ~= nil then
+                    pcall(setter, chatType, originalColors[chatType])
+                end
+                originalColors[chatType] = nil
+            else
+                if originalColors[chatType] == nil then
+                    originalColors[chatType] = ChatTypeInfo[chatType].colorNameByClass and true or false
+                end
+                pcall(setter, chatType, enabled and true or false)
+            end
         end
     end
 end
@@ -307,8 +358,23 @@ function Features:ApplyAll(enabled)
         if cf and cf ~= COMBATLOG then
             ApplyScrollSupport(cf, enabled and db.improvedScroll)
             ApplyEditBoxTweaks(cf, db, enabled)
-            cf:SetClampedToScreen(not (enabled and db.unclampChat))
-            cf:SetFading(not (enabled and db.disableFade))
+            if enabled then
+                originalFrames[cf] = originalFrames[cf]
+                    or {
+                        clamped = cf.IsClampedToScreen and cf:IsClampedToScreen(),
+                        fading = cf.GetFading and cf:GetFading(),
+                    }
+                cf:SetClampedToScreen(not db.unclampChat)
+                cf:SetFading(not db.disableFade)
+            elseif originalFrames[cf] then
+                if originalFrames[cf].clamped ~= nil and cf:IsClampedToScreen() == not db.unclampChat then
+                    cf:SetClampedToScreen(originalFrames[cf].clamped)
+                end
+                if originalFrames[cf].fading ~= nil and cf:GetFading() == not db.disableFade then
+                    cf:SetFading(originalFrames[cf].fading)
+                end
+                originalFrames[cf] = nil
+            end
         end
     end
 
@@ -317,6 +383,7 @@ function Features:ApplyAll(enabled)
         self:RefreshKeywords()
         SetKeywordFilterActive(#cachedKeywords > 0)
     else
+        ApplyClassColors(false, true)
         SetKeywordFilterActive(false)
     end
 end

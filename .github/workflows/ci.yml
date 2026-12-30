@@ -6,17 +6,24 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
 
       - name: Validate TOC files and .pkgmeta
-        run: python3 scripts/validate_toc.py
+        run: |
+          python3 scripts/validate_toc.py
+          sudo apt-get update
+          sudo apt-get install -y lua5.1
+          lua5.1 scripts/test_runtime.lua
 
       - name: Install and run luacheck
         run: |
@@ -25,13 +32,13 @@ jobs:
           luacheck .
 
       - name: Check formatting with StyLua
-        uses: JohnnyMorganz/stylua-action@v4
+        uses: JohnnyMorganz/stylua-action@479972f01e665acfcba96ada452c36608bdbbb5e # v4
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          version: latest
+          version: v2.7.0
           args: --check .
 
       - name: Dry-run BigWigsMods packager
-        uses: BigWigsMods/packager@v2
+        uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2
         with:
           args: -d -l

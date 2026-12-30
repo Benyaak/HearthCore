@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+from collections import Counter
 import datetime as dt
 import io
 import json
@@ -173,7 +174,10 @@ def fetch_wago_metadata(refresh: bool = False) -> tuple[str, dict[int, str], dic
         builds = json.loads(builds_raw.decode("utf-8"))
         wowf_entries = builds.get("wowf") or []
         if wowf_entries:
-            wowf_build = wowf_entries[0].get("version", wowf_build)
+            version = wowf_entries[0].get("version", "")
+            if not re.fullmatch(r"[0-9]+(?:\.[0-9]+){2,4}", version):
+                raise ValueError("Invalid build version")
+            wowf_build = version
     except Exception as exc:
         print(f"Warning: could not fetch wago.tools builds ({exc}); using fallback metadata.", file=sys.stderr)
         return wowf_build, quest_sorts, area_names
@@ -432,7 +436,7 @@ def normalize_sources(
     return kept
 
 
-def serialize_lua_table_compact(obj: dict[str, Any]) -> str:
+def serialize_lua_table_compact(obj: dict[str, Any], shared=None) -> str:
     """Emit a compact single-line Lua table representation for an item record."""
     parts: list[str] = []
     # Fixed key ordering for deterministic diffs
@@ -474,13 +478,21 @@ def serialize_lua_table_compact(obj: dict[str, Any]) -> str:
             src_strs.append("{ " + ", ".join(sp) + " }")
         parts.append("s = { " + ", ".join(src_strs) + " }")
 
+    if shared is not None:
+        for i, part in enumerate(parts):
+            if part.startswith(("s = {", "st = {", "cl = {")):
+                key, value = part.split(" = ", 1)
+                if isinstance(shared, Counter):
+                    shared[value] += 1
+                elif value in shared:
+                    parts[i] = f"{key} = pool[{shared[value]}]"
     return "{ " + ", ".join(parts) + " }"
 
 
 def write_lua_file(path: str, lines: list[str]) -> None:
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="\n") as handle:
-        handle.write("\n".join(lines) + "\n")
+        handle.write("\n".join(lines).rstrip() + "\n")
 
 
 def main() -> int:
@@ -757,6 +769,15 @@ def main() -> int:
             meta_lines.append(f"    [{nid}] = {lua_quote(npc_lookup[nid])},")
     meta_lines.append("}")
 
+    # Immutable nested tables can be shared across items and shards.
+    counts = Counter()
+    for records in by_slot.values():
+        for record in records:
+            serialize_lua_table_compact(record, counts)
+    shared = {value: i for i, value in enumerate((v for v in counts if counts[v] > 1), 1)}
+    meta_lines.append("HearthCoreBiSData.pool = {")
+    meta_lines.extend("    " + value + "," for value in shared)
+    meta_lines.append("}")
     write_lua_file(os.path.join(OUT_DIR, "Meta.lua"), meta_lines)
 
     # 2. Write item shards split by slot group
@@ -768,13 +789,16 @@ def main() -> int:
     for filename, slot_ids in shards:
         lines = list(header)
         lines.append("local bySlot = HearthCoreBiSData.bySlot")
+        lines.append("local pool = HearthCoreBiSData.pool")
         lines.append("")
         for sid in slot_ids:
             lines.append(f"bySlot[{sid}] = {{")
             for rec in by_slot[sid]:
-                lines.append(f"    {serialize_lua_table_compact(rec)},")
+                lines.append(f"    {serialize_lua_table_compact(rec, shared)},")
             lines.append("}")
             lines.append("")
+        if filename == shards[-1][0]:
+            lines.append("HearthCoreBiSData.pool = nil")
         write_lua_file(os.path.join(OUT_DIR, filename), lines)
 
     print(

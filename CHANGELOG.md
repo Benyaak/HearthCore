@@ -2,6 +2,21 @@
 
 All notable user-facing changes to **HearthCore** are documented in this file.
 
+## [0.4.4] - 2026-12-30
+
+### Changed
+- **Loot** now caches roll summaries, combines repeated updates, displays 25 sessions per page and stops the timer when idle. Duplicate rolls show a count and up to five examples.
+- **BiS** shares repeated item data and refreshes equipped items without rebuilding the rankings on bag or gear events.
+- **Settings and Minimap** reuse controls, build module settings on demand and combine repeated minimap scans.
+- **Chat** prepares highlight rules once and limits copied chat to 200 lines. Sent message history is now opt-in per character, including after upgrading. Commands and whispers are excluded. Use the Chat settings to clear previously saved messages.
+- **Export** uses less temporary memory and keeps HC1 and JSON compatible. Bank caching and inclusion in exports have separate controls. Added a minimal profile option and a confirmation to clear cached bank data.
+- **Builds** use bundled libraries with checksum verification. Automated BiS updates now go to a review branch.
+
+### Fixed
+- **Loot** keeps sample rolls separate from real history. Run /hc loot test again to leave the preview. Old sample sessions are removed on enable.
+- **BiS** respects zero DPS weights imported from Pawn, avoids duplicate unique weapons and ignores outdated item callbacks.
+- **Chat and Minimap** restore modified UI state on disable and defer protected changes until combat ends. Chat preserves hyperlinks and URL escapes.
+
 ## [0.4.3] - 2026-12-29
 
 ### Changed

@@ -116,9 +116,30 @@ local function EnsureItemRefHook()
     end
 end
 
+local refreshPending = false
+local function RefreshVisible()
+    refreshPending = false
+    if not mod.enabled then
+        return
+    end
+    ns.MiniFrame:Refresh()
+    ns.UI:Refresh()
+end
+
 local function OnTrackerEvent(reason, session)
     if not mod.enabled then
         return
+    end
+    if reason == "session_updated" or reason == "item_loaded" then
+        if not refreshPending and (ns.MiniFrame:IsShown() or ns.UI:IsShown()) then
+            refreshPending = true
+            C_Timer.After(0, RefreshVisible)
+        end
+        return
+    end
+    if reason == "history_cleared" or reason == "preview" then
+        ns.MiniFrame:ReleaseRows()
+        ns.UI:ReleaseRows()
     end
     if reason == "session_started" then
         if ns.MiniFrame then
@@ -143,6 +164,10 @@ local function OnTrackerEvent(reason, session)
 end
 
 local function HandleSlash(msg)
+    if not mod.enabled then
+        HearthCore:Print("Loot is disabled.")
+        return
+    end
     local sub, arg = strsplit(" ", strtrim(msg or ""), 2)
     sub = strlower(sub or "")
     if sub == "" then
@@ -154,15 +179,19 @@ local function HandleSlash(msg)
             local s = ns.Tracker:StartManualMasterRoll(arg)
             if s then
                 HearthCore:Print("Started Master Loot roll tracking for:", s.itemName)
-                ns.MiniFrame:Show(true)
             end
         else
             ns.UI:OpenManualRollDialog()
         end
     elseif sub == "test" then
+        if ns.Tracker:GetDisplayHistory() ~= ns.Tracker:GetHistory() then
+            ns.Tracker:EndPreview()
+            RefreshVisible()
+            return
+        end
         ns.Tracker:RunTestSimulation()
         ns.MiniFrame:Show(false)
-        HearthCore:Print("Loaded 3 sample loot rolls (Group Loot + Master Loot).")
+        HearthCore:Print("Preview only. Run /hc loot test again to exit.")
     elseif sub == "clear" then
         ns.Tracker:ClearHistory()
         HearthCore:Print("Cleared loot roll history.")
@@ -201,6 +230,7 @@ function mod:OnEnable()
 
     HearthCore:RegisterSlashCommand("loot", "Open Loot Roll Tracker", HandleSlash)
 
+    ns.Tracker:PrepareHistory()
     ns.Tracker:UpdateGroupState()
     ns.Tracker:StartTicker()
     SyncSpamFilter()
@@ -234,6 +264,9 @@ end
 function mod:OnDisable()
     HearthCore:UnregisterSlashCommand("loot")
     ns.Tracker:StopTicker()
+    ns.Tracker:EndPreview()
+    ns.UI:ReleaseRows()
+    ns.MiniFrame:ReleaseRows()
     SyncSpamFilter()
     if ns.MiniFrame then
         ns.MiniFrame:Hide()
@@ -259,6 +292,14 @@ function mod:BuildSettings(panel, ui)
         ns.MiniFrame:Toggle()
     end)
     ui.CreateButton(panel, "Load Test Rolls", 180, function()
+        if not mod.enabled then
+            return
+        end
+        if ns.Tracker:GetDisplayHistory() ~= ns.Tracker:GetHistory() then
+            ns.Tracker:EndPreview()
+            RefreshVisible()
+            return
+        end
         ns.Tracker:RunTestSimulation()
         ns.MiniFrame:Show(false)
         HearthCore:Print("Loaded 3 sample loot rolls.")
@@ -334,6 +375,10 @@ function mod:BuildSettings(panel, ui)
         return mod.db.maxHistory
     end, function(val)
         mod.db.maxHistory = val
+        ns.Tracker:PruneHistory()
+        ns.UI:ReleaseRows()
+        ns.MiniFrame:ReleaseRows()
+        OnTrackerEvent("settings")
     end)
 
     ui.CreateSlider(panel, "Master Loot Roll Timeout (sec)", 20, 180, 10, function()
@@ -351,9 +396,8 @@ function mod:BuildSettings(panel, ui)
         end,
         function(val)
             mod.db.showUndecided = val
-            if ns.UI and ns.UI:IsShown() then
-                ns.UI:Refresh()
-            end
+            ns.Tracker:InvalidateSummaries()
+            OnTrackerEvent("settings")
         end
     )
 
